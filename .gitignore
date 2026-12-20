@@ -1,0 +1,33 @@
+.DS_Store
+.pio/
+.platformio-core/
+.venv*/
+data/local.json
+data/*.pem
+data/certs.ar
+data/certs.idx
+
+# Private loader credentials and derived build artifacts
+migration-loader/include/loader_local.h
+
+# Local build outputs (not source candidates)
+artifacts/
+__pycache__/
+migration-loader/include/loader_image_pin.h
+signing-private.pem
+.geekdesk-release-authority-v1/
+.geekdesk-w52-*/
+release-envelope.bin
+release-signature.bin
+release-manifest.bin
+
+.geekdesk-8c2-*/
+post-loader-fs-*.bin
+
+.geekdesk-8c3-*/
+
+.geekdesk-8c5-*/
+write-attempted.json
+activation-attempted.json
+prepared.json
+provenance.json

@@ -1,0 +1,37 @@
+{
+  "stage": "8A.W4.1",
+  "installation": "BLOCKED",
+  "flash_write_enabled": false,
+  "application": {
+    "status": "BASIC_CHECK_ONLY",
+    "bytes": 573664,
+    "budget_bytes": 1044464,
+    "sha256": "1180afe047c82eaabfffef6b5dd06af67c6e10f7540d153a38fca774138ec2db",
+    "budget_remaining_bytes": 470800
+  },
+  "littlefs": {
+    "status": "BUILD_READBACK_REPORTED",
+    "bytes": 1024000,
+    "sha256": "b500e9a27ff70ddbe6a7b52aee616d41447468a228e48ab3f9d7bd425c987e14",
+    "wireless_deployment": "BLOCKED"
+  },
+  "admission": {
+    "status": "LOCAL_SIGNATURE_VERIFIED_PINNED",
+    "bytes": 573664,
+    "sha256": "1180afe047c82eaabfffef6b5dd06af67c6e10f7540d153a38fca774138ec2db",
+    "public_key_pem_sha256": "251e4e66d3a291b89a06bdc750248c2d4e34cfea69db9fd9764b38994f932fef",
+    "littlefs": {
+      "bytes": 1024000,
+      "sha256": "b500e9a27ff70ddbe6a7b52aee616d41447468a228e48ab3f9d7bd425c987e14"
+    }
+  },
+  "loader": {
+    "status": "BASIC_CHECK_ONLY",
+    "bytes": 282928,
+    "budget_bytes": 307200,
+    "sha256": "9eebed2e934bd25c31167e6d884244e4af0ee2b88965b010c9c615e6f515cf44",
+    "budget_remaining_bytes": 24272
+  },
+  "build_gate": "RECOVERY_BUILD_PASS",
+  "recovery_profile": "PRIVATE_RAM_ONLY"
+}

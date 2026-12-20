@@ -1,0 +1,20 @@
+{
+  "stage": "8A.W3.2",
+  "source": "user-reported macOS JSON (private path omitted)",
+  "installation": "BLOCKED",
+  "loader": {
+    "status": "BASIC_CHECK_ONLY",
+    "bytes": 300816,
+    "budget_bytes": 307200,
+    "sha256": "798d1854c4f7736640ad50ee8ab86435da8af7a5eec89fba6af4f65d1285a89b",
+    "budget_remaining_bytes": 6384
+  },
+  "application": {
+    "status": "BASIC_CHECK_ONLY",
+    "bytes": 568608,
+    "budget_bytes": 1044464,
+    "sha256": "9e54698096605dfb104b6257f2dc24f5d9f6c509dd0dc13ac4f04d3b07ab58b6",
+    "budget_remaining_bytes": 475856
+  },
+  "build_gate": "BASIC_BUILD_PASS"
+}

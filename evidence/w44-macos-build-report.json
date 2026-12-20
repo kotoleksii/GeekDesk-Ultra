@@ -1,0 +1,57 @@
+{
+  "stage": "8A.W4.4",
+  "installation": "BLOCKED",
+  "flash_write_enabled": false,
+  "application": {
+    "status": "BASIC_CHECK_ONLY",
+    "bytes": 378464,
+    "budget_bytes": 1044464,
+    "sha256": "33b8762d1d4cf996cdf01edf8f5b710a1114b047beecc00a2a988a1d76894ce2",
+    "budget_remaining_bytes": 666000
+  },
+  "littlefs": {
+    "status": "BUILD_READBACK_REPORTED",
+    "bytes": 1024000,
+    "sha256": "d613a85d684e1870a985e1ada31a1f8d531d4b9d04b6a4e4d4f046cc066fd1a8",
+    "wireless_deployment": "BLOCKED"
+  },
+  "loader": {
+    "status": "BASIC_CHECK_ONLY",
+    "bytes": 282928,
+    "budget_bytes": 307200,
+    "sha256": "37f7438c21ee52dbc199dbe2e565f0e4be93413340fa53e6f8ddee5d9fef4b0d",
+    "budget_remaining_bytes": 24272
+  },
+  "build_gate": "OTA_VERIFY_BUILD_PASS",
+  "recovery_profile": "PRIVATE_RAM_ONLY_BOOT_HEALTH",
+  "application_role": "RECOVERY_ONLY",
+  "persistent_provisioning": "HOST_TRANSACTION_ONLY_TARGET_READ_ONLY",
+  "normal_application": {
+    "status": "BASIC_CHECK_ONLY",
+    "bytes": 570128,
+    "budget_bytes": 1044464,
+    "sha256": "033f0dfed33c1257a854492ee409fcd990255dd2e81aa3dcf7092475e53fe91a",
+    "budget_remaining_bytes": 474336,
+    "role": "PUBLIC_HARDWARE_GATED"
+  },
+  "ota_verification": {
+    "status": "LOCAL_TEST_SIGNATURE_VERIFIED",
+    "image_sha256": "33b8762d1d4cf996cdf01edf8f5b710a1114b047beecc00a2a988a1d76894ce2",
+    "test_revision": 2,
+    "revision_floor": 1,
+    "envelope_bytes": 378768,
+    "scope": "RECOVERY_DRY_RUN_ONLY",
+    "target_verification": "NOT_RUN",
+    "public_key_pem_sha256": "63a7fff8a398fbf242a2cc69d96734a8ea6e21737d17556b288900d9e24a4255"
+  },
+  "admission": {
+    "status": "LOCAL_SIGNATURE_VERIFIED_PINNED",
+    "bytes": 378464,
+    "sha256": "33b8762d1d4cf996cdf01edf8f5b710a1114b047beecc00a2a988a1d76894ce2",
+    "public_key_pem_sha256": "097ad86d78436a1ab947d6f4109cb07b462f55f85669d57b7e8a13cf2ed823b7",
+    "littlefs": {
+      "bytes": 1024000,
+      "sha256": "d613a85d684e1870a985e1ada31a1f8d531d4b9d04b6a4e4d4f046cc066fd1a8"
+    }
+  }
+}

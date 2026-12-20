@@ -1,0 +1,90 @@
+#include <algorithm>
+#include "geekdesk/DisplayRenderer.h"
+#include <array>
+#include <fstream>
+#include <iostream>
+#include <cstdlib>
+using namespace geekdesk;
+static unsigned checks=0;
+void check(bool ok,const char* what){if(!ok){std::cerr<<"FAIL: "<<what<<'\n';std::exit(1);}++checks;std::cout<<"PASS: "<<what<<'\n';}
+struct HostSurface:Surface{
+    std::array<Pixel,240*240> pixels{};unsigned writes=0,full=0;
+    void fill(int x,int y,int w,int h,Pixel c)override{if(x<0||y<0||w<0||h<0||x+w>240||y+h>240)std::abort();if(w==240&&h==240)++full;for(int j=y;j<y+h;++j)for(int i=x;i<x+w;++i)pixels[j*240+i]=c;writes+=w*h;}
+    void span(int x,int y,const Pixel* p,unsigned n)override{if(x<0||y<0||y>=240||x+int(n)>240)std::abort();for(unsigned i=0;i<n;++i)pixels[y*240+x+i]=p[i];writes+=n;}
+    void save(const char* dir,const char* file){if(!dir)return;std::ofstream out(std::string(dir)+"/"+file,std::ios::binary);out<<"P6\n240 240\n255\n";for(auto c:pixels){out.put(char(((c>>11)&31)*255/31));out.put(char(((c>>5)&63)*255/63));out.put(char((c&31)*255/31));}}
+};
+void parity(HostSurface& actual,const DisplayData& data,bool night,const char* label){HostSurface ref;DisplayRenderer renderer(ref);renderer.render(data,night);check(actual.pixels==ref.pixels,label);}
+int main(int argc,char** argv){const char* dir=argc>1?argv[1]:nullptr;HostSurface s;DisplayRenderer r(s);DisplayData d;
+    r.render(d,false);check(s.full==1,"cold start draws full screen");s.save(dir,"cold.ppm");
+    s.writes=0;r.render(d,false);check(s.writes==0,"unchanged frame writes zero pixels");
+    d.timeValid=true;d.hour=10;d.minute=21;d.weekday=5;d.day=28;d.month=11;d.weatherKnown=true;d.weatherFresh=true;d.temperature=5;d.icon=DisplayData::WeatherIcon::Cloud;d.alert={State::Clear,true,false,false};r.render(d,false);parity(s,d,false,"valid clock matches cold render");s.save(dir,"clock.ppm");
+    s.writes=0;d.minute=22;r.render(d,false);check(s.full==1&&s.writes<57600,"minute redraw is partial");std::cout<<"MEASURE: minute pixel writes "<<s.writes<<" (includes overlapping writes)\n";parity(s,d,false,"minute redraw pixel parity");
+    d.day=29;d.weekday=6;r.render(d,false);parity(s,d,false,"date change pixel parity");
+    d.hour=24;r.render(d,false);parity(s,d,false,"invalid hour pixel parity");d.hour=10;r.render(d,false);
+    d.weatherFresh=false;r.render(d,false);parity(s,d,false,"stale weather pixel parity");s.save(dir,"stale-weather.ppm");
+    d.weatherKnown=false;r.render(d,false);parity(s,d,false,"unavailable weather pixel parity");
+    d.weatherKnown=true;d.weatherFresh=true;d.temperature=-100;d.icon=DisplayData::WeatherIcon::Rain;r.render(d,false);parity(s,d,false,"wide temperature pixel parity");
+    // Extreme values must retain a visible gap between icon and text.
+    for(int temp=-100;temp<=100;++temp){
+        d.temperature=static_cast<int16_t>(temp);d.icon=DisplayData::WeatherIcon::Rain;r.render(d,false);
+        int iconRight=-1,textLeft=240;for(int y=display::clockWeatherTop;y<display::clockWeatherFreshnessBaseline-13;++y)for(int x=0;x<240;++x){
+            const auto c=s.pixels[y*240+x];if(c==display::cloud||c==display::rain)iconRight=x>iconRight?x:iconRight;
+            if(c==display::foreground)textLeft=x<textLeft?x:textLeft;
+        }
+        if(iconRight<0||textLeft==240||textLeft-iconRight<3){std::cerr<<"Temperature layout: "<<temp<<'\n';return 1;}
+    }
+    check(true,"all 201 temperatures separate icon and text");
+    d.temperature=-100;r.render(d,false);s.save(dir,"clock-extreme.ppm");parity(s,d,false,"extreme temperature after sequential updates");
+    d.icon=DisplayData::WeatherIcon::Unknown;r.render(d,false);parity(s,d,false,"unknown weather icon removes previous icon");
+    d.temperature=2;d.icon=DisplayData::WeatherIcon::Cloud;d.hour=23;d.minute=8;r.render(d,true);check(s.full==2,"night transition repaints");parity(s,d,true,"night pixel parity");s.save(dir,"night.ppm");
+    d.alert={State::Active,true,true,true};r.render(d,true);check(s.full==3,"alert interrupts night");parity(s,d,true,"alert pixel parity");s.save(dir,"alert.ppm");
+    d.alert={State::Unknown,false,true,true};r.render(d,true);parity(s,d,true,"stale active retains warning");s.save(dir,"alert-stale.ppm");
+    d.alert={State::Partial,true,true,true};r.render(d,false);parity(s,d,false,"partial cannot replace active warning");
+    std::snprintf(d.territory,sizeof(d.territory),"Запорізька область, територіальна громада");r.render(d,false);parity(s,d,false,"long territory clipped safely");s.save(dir,"long-territory.ppm");
+    std::snprintf(d.territory,sizeof(d.territory),"Запоріжжя");
+    d.alert={State::Partial,true,true,false};r.render(d,false);parity(s,d,false,"partial scope neutral parity");s.save(dir,"alert-partial.ppm");
+    check(std::find(s.pixels.begin(),s.pixels.end(),display::threatYellow)==s.pixels.end(),"child scope alone has no yellow pixels");
+    d.alert={State::Unknown,false,true,false,State::Partial};r.render(d,false);parity(s,d,false,"stale partial parity");s.save(dir,"alert-partial-stale.ppm");
+    d.alert={State::Preliminary,true,true,false};r.render(d,false);parity(s,d,false,"preliminary is neutral");s.save(dir,"alert-preliminary.ppm");
+    d.alert={State::Active,true,true,true,State::Active,ThreatLevel::Yellow};r.render(d,false);parity(s,d,false,"yellow warning parity");s.save(dir,"alert-yellow.ppm");
+    check(std::find(s.pixels.begin(),s.pixels.end(),display::threatYellow)!=s.pixels.end(),"yellow level uses yellow token");
+    d.alert={State::Preliminary,true,true,false,State::Preliminary,ThreatLevel::Yellow};r.render(d,false);parity(s,d,false,"Alerts.in.ua yellow preliminary parity");
+    check(std::find(s.pixels.begin(),s.pixels.end(),display::threatYellow)!=s.pixels.end(),"yellow preliminary warning uses yellow token");
+    d.alert={State::Active,true,true,true,State::Active,ThreatLevel::Red};r.render(d,false);parity(s,d,false,"level-only change redraws correctly");s.save(dir,"alert-red.ppm");
+    const unsigned alertFull=s.full;s.writes=0;d.minute=9;r.render(d,false);parity(s,d,false,"alert time updates independently");check(s.full==alertFull&&s.writes<10000,"alert clock redraw limited to footer");d.minute=8;r.render(d,false);
+    check(std::find(s.pixels.begin(),s.pixels.end(),display::critical)!=s.pixels.end(),"red level uses red token");
+    check(std::find(s.pixels.begin(),s.pixels.end(),display::collegeGold)!=s.pixels.end(),"college logo mark is visible on the warning screen");
+    s.writes=0;r.render(d,true);check(s.writes==0,"night does not change active warning");
+    d.alert={State::Unknown,false,true,true,State::Active,ThreatLevel::Yellow};r.render(d,true);parity(s,d,true,"stale yellow parity");s.save(dir,"alert-yellow-stale.ppm");
+    d.alert={State::Unknown,false,true,true,State::Active,ThreatLevel::Red};r.render(d,true);parity(s,d,true,"stale red parity");s.save(dir,"alert-red-stale.ppm");
+    d.alert={State::Clear,true,false,false};r.render(d,false);parity(s,d,false,"clear restores clock");
+    d.alert={State::Unknown,false,false,false};r.render(d,false);parity(s,d,false,"unknown distinct from clear");s.save(dir,"unknown.ppm");
+    d.hour=10;d.minute=21;d.weekday=5;d.day=28;d.month=11;d.weatherKnown=true;d.weatherFresh=true;d.temperature=5;d.icon=DisplayData::WeatherIcon::Cloud;
+    r.render(d,false);parity(s,d,false,"unknown clock preview pixel parity");s.save(dir,"clock-unknown.ppm");
+    r.render(d,true);parity(s,d,true,"unknown night preview pixel parity");s.save(dir,"night-unknown.ppm");
+    r.invalidate();r.render(d,false);parity(s,d,false,"invalidate restores full frame");
+    d.timeValid=false;d.alert={State::Active,true,true,true};r.render(d,true);parity(s,d,true,"invalid time with warning remains safe");s.save(dir,"alert-no-time.ppm");
+    // Exercise every minute including the midnight rollover and verify incremental parity.
+    {
+        HostSurface sequence,reference;DisplayRenderer live(sequence),cold(reference);DisplayData frame;
+        frame.timeValid=true;frame.day=4;frame.month=12;frame.weekday=4;frame.weatherKnown=true;frame.weatherFresh=true;frame.temperature=3;frame.icon=DisplayData::WeatherIcon::Sun;frame.alert={State::Clear,true,false,false};
+        for(bool night:{false,true}){
+            live.invalidate();live.render(frame,night);unsigned maxWrites=0;
+            for(unsigned minute=0;minute<=1440;++minute){frame.hour=(minute%1440)/60;frame.minute=minute%60;sequence.writes=0;live.render(frame,night);cold.invalidate();cold.render(frame,night);
+                if(sequence.pixels!=reference.pixels||sequence.writes>=57600){std::cerr<<"Clock parity failure at "<<minute<<" night="<<night<<'\n';return 1;}
+                maxWrites=std::max(maxWrites,sequence.writes);
+            }
+            std::cout<<"MEASURE: maximum clock transition pixel writes "<<maxWrites<<" night="<<night<<'\n';
+        }
+        check(true,"all 1440 minute transitions plus midnight in both palettes match cold render");
+        frame.hour=9;frame.minute=41;live.render(frame,false);sequence.save(dir,"clock-day-new.ppm");
+        frame.hour=23;frame.minute=8;frame.temperature=-2;frame.icon=DisplayData::WeatherIcon::Moon;live.render(frame,true);sequence.save(dir,"clock-night-new.ppm");
+        frame.temperature=0;frame.icon=DisplayData::WeatherIcon::Fog;live.render(frame,false);sequence.save(dir,"clock-zero.ppm");
+        frame.alert={State::Unknown,false,false,false};frame.weatherFresh=false;live.render(frame,true);sequence.save(dir,"clock-double-stale.ppm");
+        parity(sequence,frame,true,"weather and alert status coexist in night palette");
+        frame.timeValid=false;live.render(frame,true);parity(sequence,frame,true,"invalid clock transition preserves weather and status");
+    }
+    check(sizeof(DisplayRenderer)<512,"renderer object under 512 bytes on host");
+    std::cout<<"MEASURE: renderer object "<<sizeof(DisplayRenderer)<<" bytes; glyph masks and metadata "<<sizeof(kSmallPixels)+sizeof(kMediumPixels)+sizeof(kLargePixels)+sizeof(kSmallGlyphs)+sizeof(kMediumGlyphs)+sizeof(kLargeGlyphs)<<" bytes (native alignment)\n";
+    std::cout<<checks<<" display checks passed\n";
+}

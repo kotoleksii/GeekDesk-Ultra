@@ -1,0 +1,60 @@
+import pathlib
+import re
+import unittest
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+SOURCE = (ROOT / "include/geekdesk/LocalAdmin.h").read_text(encoding="utf-8")
+MAIN_SOURCE = (ROOT / "src/main.cpp").read_text(encoding="utf-8")
+PAGE = (ROOT / "web/index.html").read_text(encoding="utf-8")
+
+
+def method_source(name):
+    match = re.search(r"\b(?:bool|void)\s+" + re.escape(name) + r"\s*\([^;]*\)\s*\{", SOURCE, re.DOTALL)
+    if not match:
+        raise AssertionError(f"method {name} not found")
+    start = match.end() - 1
+    end = SOURCE.index("\n    }", start)
+    return SOURCE[start:end]
+
+
+class LocalAdminSecurityTests(unittest.TestCase):
+    def test_request_header_and_csrf_buffers_are_wiped(self):
+        self.assertIn("SensitiveBytes wipeLine(line, sizeof(line));", method_source("readRequest"))
+        handle = method_source("handle")
+        self.assertIn("SensitiveBytes wipeCsrf(request_.csrf, sizeof(request_.csrf));", handle)
+        self.assertIn("SensitiveBytes wipeBody(request_.body, sizeof(request_.body));", handle)
+
+    def test_server_is_passwordless_but_limited_to_local_subnet(self):
+        self.assertIn("bool begin()", SOURCE)
+        self.assertIn("sameSubnet(client.remoteIP(), WiFi.localIP(), WiFi.subnetMask())", method_source("handle"))
+        self.assertIn("(remote[i] & mask[i]) != (local[i] & mask[i])", method_source("sameSubnet"))
+        self.assertNotIn("adminPassword", SOURCE + MAIN_SOURCE)
+        self.assertNotIn("sessionId_", SOURCE)
+        self.assertNotIn("password_", SOURCE)
+
+    def test_settings_posts_require_origin_and_csrf(self):
+        dispatch = method_source("dispatch")
+        self.assertIn("sameOrigin()", dispatch)
+        self.assertIn("if (!csrf())", dispatch)
+        self.assertIn('"/api/settings"', dispatch)
+        self.assertIn('document["csrf"] = csrfToken_;', method_source("sendSettings"))
+
+    def test_response_buffers_are_wiped(self):
+        self.assertIn("SensitiveBytes wipeOutput(output, sizeof(output));", method_source("headers"))
+        self.assertIn("SensitiveBytes wipeBody(body, sizeof(body));", method_source("sendJson"))
+        self.assertIn("SensitiveBytes wipeDocument(reinterpret_cast<char*>(&document), sizeof(document));", method_source("sendSettings"))
+
+    def test_admin_page_has_no_password_login_or_logout(self):
+        self.assertNotIn("loginForm", PAGE)
+        self.assertNotIn("type=\"password\"", PAGE)
+        self.assertNotIn("id=\"logout\"", PAGE)
+        self.assertIn("без пароля", PAGE)
+        self.assertIn("loadSettings();", PAGE)
+
+    def test_authorization_string_value_is_wiped(self):
+        self.assertIn("SensitiveBytes wipeAuthorizationValue(authorizationValue.begin(),authorizationValue.length()+1);", MAIN_SOURCE)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

@@ -1,0 +1,185 @@
+# Журнал змін
+
+**Stage 8C.13 — HomeView-first presentation під час тривог.** Активний стан постійно видно у компактній картці; Головна лишається основним екраном. Повноекранне попередження показується 10 секунд при новому або зміненому підтвердженому стані та повторюється раз на 10 хвилин. Оновлення Alerts.in.ua триває незалежно від відображення; відбій потребує свіжого підтвердженого `N`. Gate=0 target build пройшов; тестові прогони й апаратна перевірка не проводилися.
+
+**Stage 8C.12 — LocalAdmin без пароля.** HTTPS доступ обмежено підмережею; перевіряються Host, точний Origin і CSRF. Named-curve сертифікат виправив запуск: GET головної сторінки й налаштувань повертають 200. POST без/з неправильним CSRF відхиляється 403, а valid-CSRF POST зависає без HTTP-відповіді; no-op лишив settings/revision незмінними. Source скорочує шлях `Unchanged`, але фізично не встановлювався й не довів виправлення. Публічна збірка 626,864 Б пройшла; gate=0. Приватні PEM і `/local.json` лишаються тільки в приватному LittleFS.
+
+**Stage 8C.12 — айдентика коледжу.** Додано статичну заставку на 8 секунд після першої хвилини роботи, потім раз на 30 хвилин. Під час тривоги повний екран блокується; малий знак видно у вільному верхньому правому куті — користувач підтвердив його на платі. Native/UBSan 522/522 кожен; поточна публічна збірка 626,864 Б, LittleFS 10/10, gate=0. Логотип лишився незмінним у diagnostic firmware для LocalAdmin.
+
+**Stage 8C.12 — Alerts.in.ua і погода перевірені на цільовій платі; повна кваліфікація відкрита.** Alerts HTTP 200/TLS=1 прийняв UID 12 як Active/Red. Open-Meteo HTTP 200 використав chunked transfer encoding; MFLN 4096 узгоджено, 996-Б тіло декодовано й прийняте кешем. Публічний source gate лишився 0. [Звіт](STAGE-8C.12-REPORT.md), [serial follow-up](QA-serial-stage8C12-hardware-followup.log).
+
+**Stage 8C.11 — configurable UkraineAlarm scope (SOURCE CANDIDATE ONLY).** `/local.json` може задавати точний рядковий `ukraineAlarmRegionId`; відповідь має підтвердити region name і `State`, інакше вона лишається Unknown. Відсутній або некоректний ID / token вимикає лише alert polling, не Wi-Fi чи погоду. Weather зберігає Stage 8C.10 MFLN handshake fix. Host QA PASS; live API та target build залишаються відкритими. [Звіт](STAGE-8C.11-REPORT.md).
+
+**Stage 8C.10 — історичний Open-Meteo MFLN handshake fix, замінений Stage 8C.12.** Погодний HTTP запит перейшов на HTTP/1.1 keep-alive, щоб перевірити `getMFLNStatus()` до від’єднання TLS клієнта. Пізніше live Open-Meteo відповів chunked; Stage 8C.12 прийняв обмежене тіло, декодував прогноз і перевірив його на ESP8266. [Звіт 8C.10](STAGE-8C.10-REPORT.md), [поточний звіт](STAGE-8C.12-REPORT.md).
+
+
+**Stage 8C.5 — SOURCE NOT APPROVED.** Приватний first-install Loader та Unified Recovery із підписаним firmware-only OTA; публічні профілі лишаються заблокованими. Нова локальна компіляція: `python3 tools/first_install.py build --factory-zip PATH`. Фізичні дії лише окремо після перевірки build і прийняття ризику Wi-Fi-only. [Звіт](STAGE-8C.5-REPORT.md). Попередні записи нижче історичні.
+
+
+**Stage 8C.3 — поточний SOURCE NOT APPROVED (partial).** Блокова сесія інсталяції та повернення до pinned factory image, повторний readback, RTC copy adapter; усі шість маршрутів запису заблоковано незмінним gate=0. Host rehearsal лише офлайн; actual sender/browser installer не завершено. Build-only `python3 tools/build_wifi_only.py --factory-zip PATH`. [Звіт](STAGE-8C.3-REPORT.md).
+
+**Stage 8C.2 — поточний SOURCE NOT APPROVED (partial).** DIO / 4 MiB / 40 MHz, pinned offline factory ZIP, оцінка переходу 4M3M→4M1M, авторизований read-only post-Loader export кандидатної старої FS. Build-only `python3 tools/build_wireless_deployment.py --factory-zip PATH`. Target BLOCKED_TOOLCHAIN; physical write/activation та network write routes DISABLED. Повна передміграційна копія й незалежне відновлення відсутні. [Звіт](STAGE-8C.2-REPORT.md).
+
+**Stage 8B.7 — історичний SOURCE NOT APPROVED.** Product Design Review: аудит Faces, попереджень і вебпанелі; уточнений ритм Weather, композиція прогнозу, незалежне перемальовування модулів, mobile DOM/visual order і доступність довгого preview. Native/UBSan 563/563, Python 49+84, HTTP/DOM 58/58; 35 кадрів незмінні й 11 оновлені. Target BLOCKED_TOOLCHAIN. Build-only `python3 tools/build_product_review.py` з наявною Release Authority. [Звіт](STAGE-8B.7-REPORT.md), [галерея](design/preview.html). Фізичне встановлення заблоковано.
+
+**Stage 8B.6 — історичний SOURCE NOT APPROVED.** Personalization: чотири Faces, основний та нічний вибір, ротація 2/4, GDS7/v2 із читанням v1, спільний Web Control Center. Native/UBSan 543, Python 49+84, HTTP/DOM 54/54, 36 незмінних + 10 нових кадрів. Target BLOCKED_TOOLCHAIN. Build-only `python3 tools/build_personalization.py`. [Звіт](STAGE-8B.6-REPORT.md), [галерея](design/preview.html). Фізичне встановлення заблоковано.
+
+
+**Stage 8B.5 — історичний SOURCE NOT APPROVED.** Web Control Center: адаптивна macOS-inspired навігація, каталог прев’ю Digital/Weather, ніч/тривоги, незалежний знімок стану, контроль незбережених змін, збереження чернетки при конфлікті. Native/UBSan PASS, Python 49+84, HTTP/DOM 44/44. Target BLOCKED_TOOLCHAIN. Build-only `python3 tools/build_control_center.py` із наявною Release Authority. [Звіт](STAGE-8B.5-REPORT.md), [галерея](design/preview.html). 8B.6 — Personalization (Analog/Modular і реальний вибір Face). Фізичний запис заблоковано.
+
+**Stage 8B.4.1 — історичний SOURCE NOT APPROVED.** HomeView-inspired GeekDesk Faces: Digital/Weather, спільний renderer 10 погодних символів, температура Light 70 px, оригінальне поле атмосфери 3 721 Б і композиція прогнозу зі змішаним фоном. Native/UBSan PASS (43 display, 59 weather), Python 49+84, Web 30/30; 36 нативних PNG, 11 попереджувальних кадрів + weather-alert незмінні. Target BLOCKED_TOOLCHAIN. Build-only `python3 tools/build_homeview_design.py` із наявною Release Authority. [Галерея](design/preview.html), [звіт](STAGE-8B.4.1-REPORT.md). Analog/Modular — наступні, не реалізовані. Фізичний запис заблоковано.
+
+**Stage 8B.4 — історичний SOURCE NOT APPROVED.** Weather Experience: атмосферні RGB565 градієнти, 10 оригінальних згладжених символів, спільні токени, незалежний нижній блок статусів. Native/UBSan PASS (43 display, 54 weather), Python 49+84, Web 30/30. Target BLOCKED_TOOLCHAIN. Build-only `python3 tools/build_weather_experience.py` з наявною Release Authority. [Галерея](design/preview.html), [звіт](STAGE-8B.4-REPORT.md).
+
+**Stage 8B.3 — історичний SOURCE NOT APPROVED.** Clock Experience: Inter Display SemiBold 78 px, центровані стабільні комірки, Inter Medium 26 px, окремі зони статусів, частковий рендеринг. Native/UBSan PASS (43 display, 49 weather), Python 49+84, Web 30/30. Target BLOCKED_TOOLCHAIN. Build-only `python3 tools/build_clock_experience.py` з наявною Release Authority. [Галерея](design/preview.html), [звіт](STAGE-8B.3-REPORT.md).
+
+**Stage 8B.2 — історичний SOURCE NOT APPROVED.** Окремий `ThreatLevel`, незалежний від scope; реальний UkraineAlarm v3 contract рівнів не підтверджено, runtime класифікація заблокована. Жовтий/червоний/невідомий — окремі нативні кадри, власні згладжені символи, системна iOS/macOS ієрархія, час у footer, дія в пріоритеті. Host Native/UBSan PASS, Python 49+84, Web 30/30; target BLOCKED_TOOLCHAIN. Build-only `python3 tools/build_alert_design.py` з наявною Release Authority; без Flash write/OTA. [Галерея](design/preview.html), [звіт](STAGE-8B.2-REPORT.md).
+
+**Stage 8B.1 — історичний SOURCE NOT APPROVED.** Автономний аудит дисплея: спільні RGB565 токени, компонування температури за метриками, центрований короткий прогноз, контраст статусу й тривоги, 23 нативні кадри та узгоджене вебпрев’ю. Native/UBSan PASS (31 display, 49 weather у кожному); Python 49+84, Web 22/22. Target BLOCKED_TOOLCHAIN. `python3 tools/build_display_audit.py` — build-only, наявна Release Authority, очікуваний `QUALIFICATION_BUILD_PASS`. [Галерея](design/preview.html), [звіт](STAGE-8B.1-REPORT.md). Stage 8B дозволено лише offline; фізичний запис і апаратний запуск залишаються заблокованими.
+
+**Stage 8A.W5.4 — історичний SOURCE NOT APPROVED (Mac build QUALIFICATION_BUILD_PASS, rev 4).** Уніфіковано кандидатні режими DOUT / 4 MiB / 40 MHz; додано строгий offline parser двох E9-образів Arduino Core 3.1.2, CRC, XOR, padding, меж сегментів та порівняння eboot секторів усіх трьох бінарників. `python3 tools/build_wifi_qualification.py` — build-only із наявною Release Authority. `QUALIFICATION_BUILD_PASS` означає лише валідність кандидатних файлів. Host 8 нових Python тестів, tools 84/84, main 49/49, Native/UBSan main, Loader і Recovery PASS; target BLOCKED_TOOLCHAIN. W5.3 Mac build PASS із header mismatch — історичний. Фізичний запис, HTTP writer та eboot activation заблоковано. Див. [звіт W5.4](STAGE-8A.W5.4-REPORT.md).
+
+**Stage 8A.W5.3 — історичний SOURCE NOT APPROVED (Mac build PASS; header mismatch).** Installer Core: секторний staging обох pin-образів, readback SHA-256, FF-padding, копіювання LittleFS та підготовка лише пропозиції commit. ESP8266 SDK adapter compile-only, write gate 0, HTTP write routes/RTC activation відсутні. Build-only `python3 tools/build_wifi_installation.py` використовує наявну Release Authority, додає `wireless_installer` з порівнянням заголовків та кандидатною розміткою. Host 170/170 Native і UBSan, Python tools 76/76, main 49/49; target BLOCKED_TOOLCHAIN. W5.2 Mac build PASS — історичний. Див. [звіт W5.3](STAGE-8A.W5.3-REPORT.md).
+
+**Stage 8A.W5.2 — історичний SOURCE NOT APPROVED (Mac build PASS).** Постійна локальна RSA-2048 release authority, явна одноразова ініціалізація, стабільний публічний ключ, ексклюзивне блокування збірки та монотонне резервування ревізій до компіляції. Підпис GDO1 role 2 і paired manifest одним ключем; firmware вбудовує власну ревізію як мінімум, рівні й старі образи відхиляються. OTA залишається dry-run, hardware gate 0. Target BLOCKED_TOOLCHAIN; W5.1 Mac build PASS — історичний. Перша збірка `python3 tools/build_wifi_release.py --init-authority`, наступні без прапорця. Див. [звіт W5.2](STAGE-8A.W5.2-REPORT.md). Нижче історичні записи.
+
+
+**Stage 8A.W5.1 — історичний SOURCE NOT APPROVED (Mac build PASS).** Приватний Unified-профіль поєднує штатний код та Recovery. Спільний RTC Boot Health; вибір режиму до GPIO; за дозволеної апаратури — preflight конфігурації та 20 с на STA/IP, fallback до Recovery до запуску дисплея та HTTPS. Hardware gate 0, поточний Unified-кандидат може лише Recovery (за сумісного Flash); OTA GDO1 role 2 — dry-run. Loader pin-ить Unified, а public normal build лишається контрольним. Host QA: Unified 84/84, Recovery/Boot Health 221/221, OTA 972/972 для кожної ролі (всі у Native й UBSan); Python 49+54. Target BLOCKED_TOOLCHAIN. W4.4 Mac build PASS — історичний. Команда `python3 tools/build_wifi_unified.py`, очікуваний `UNIFIED_BUILD_PASS`. Див. [звіт W5.1](STAGE-8A.W5.1-REPORT.md). Нижче історичні записи.
+
+
+**Stage 8A.W4.4 — історичний SOURCE NOT APPROVED (Mac build PASS).** GDO1: RSA-2048/SHA-256 перевірка підписаного маніфесту та потокове приймання Recovery-образу через приватний AP, без запису. Тестова authority генерується локально; фіксований floor ревізії не є durable anti-rollback. Host Native/UBSan 969/969 кожен; target BLOCKED_TOOLCHAIN, Core patch BLOCKED. W4.3 Mac build PASS за звітом користувача, історичний. Команда `python3 tools/build_wifi_ota.py`, очікуваний `OTA_VERIFY_BUILD_PASS`. Див. [звіт W4.4](STAGE-8A.W4.4-REPORT.md). Нижче історичні записи.
+
+**Stage 8A.W4.3 — поточний SOURCE NOT APPROVED.** Двослотовий журнал Wi-Fi GDW1, CRC-32, ревізія/CAS, перевірка readback, одноразова пропозиція після STA trial (60 с для підтвердження); запис перевірено тільки з mock backend. Target LittleFS adapter read-only, штатний профіль читає журнал після hardware gate, legacy `/local.json` для Wi-Fi лише за порожнього журналу. Recovery залишається RAM-only. Два окремі target build profiles: `normal_application` (public hardware-gated) та `application` (recovery-only, саме його pin-ить Loader). W4.2 Mac build PASS — історичний (Recovery 370256 Б, Loader 282928 Б); W4.3 target BLOCKED_TOOLCHAIN. `python3 tools/build_wifi_recovery.py`, очікуваний `PROVISIONING_BUILD_PASS`. Flash write/OTA/installation BLOCKED. Див. [звіт W4.3](STAGE-8A.W4.3-REPORT.md). Нижче — історичні записи.
+
+**Stage 8A.W4.2 — історичний SOURCE NOT APPROVED (Mac build PASS за наступним звітом користувача).** Приватний Recovery Boot Health з RTC RAM, 30 с спостереження AP, 3 непідтверджені завантаження → Safe Mode (лише status). Нормальний профіль hardware-gated. W4.1 Mac build PASS (application 573664 Б, Loader 282928 Б) — історичні дані; W4.2 target BLOCKED_TOOLCHAIN. Компіляція: `python3 tools/build_wifi_recovery.py`, очікуваний `BOOT_HEALTH_BUILD_PASS`. Запис Flash/OTA заблоковано. Див. [звіт W4.2](STAGE-8A.W4.2-REPORT.md). Нижче — історичні записи.
+
+**Stage 8A.W4.1 — історичний SOURCE NOT APPROVED.** Приватний Recovery Core до GPIO/LittleFS, AP та авторизований RAM-only Wi-Fi trial; нормальний профіль hardware-gated. W3.4 Mac build PASS (Loader 282928 Б). W4.1 target BLOCKED_TOOLCHAIN; запис Flash/OTA не реалізовано. Команда: `python3 tools/build_wifi_recovery.py`. Див. [звіт W4.1](STAGE-8A.W4.1-REPORT.md). Нижче історичні записи.
+
+
+**Stage 8A.W3.4 — історичний SOURCE NOT APPROVED.** Парний manifest v2, LittleFS dry-run admission, candidate staging layout, host-only sector-copy simulation. W3.3 Mac build PASS (282448 Б Loader); W3.4 target BLOCKED_TOOLCHAIN. Flash write, activation та реальне wireless deployment заблоковані. Main W1 незмінний, hardware gate 0. Див. [звіт W3.4](STAGE-8A.W3.4-REPORT.md). Нижче історичні записи.
+
+
+**Stage 8A.W3.3 — актуальний source candidate, NOT APPROVED.** RAM-only image admission; локальний RSA-підпис маніфесту та pin SHA-256, без запису Flash. Main W1 незмінний. 77 нових Native/UBSan checks кожний, 13 нових Python tests. Цільова компіляція W3.3 BLOCKED_TOOLCHAIN; потрібна збірка на Mac через `python3 tools/build_wifi_admission.py`. Див. [звіт](STAGE-8A.W3.3-REPORT.md). Нижче — історичні записи.
+
+
+**Stage 8A.W3.2 — історичний source candidate, NOT APPROVED.** Build-only wrapper підготовлено, 12 нових host-тестів пройдено; target build BLOCKED_TOOLCHAIN. Main W1 та Loader W3.1 runtime незмінні. Див. [звіт](STAGE-8A.W3.2-REPORT.md). Нижче — історичні записи.
+
+
+**Stage 8A.W3.1: окремий діагностичний ESP8266 Loader у `migration-loader/`, приватний AP і read-only status; запис/OTA не реалізовано. SOURCE NOT APPROVED; main W1 / hardware gate 0. Див. [звіт](STAGE-8A.W3.1-REPORT.md).**
+
+
+## Stage 8A.W3 — Migration preflight (2026-12-04)
+- Factory identity confirmed from user-provided /v.json.
+- Offline identity and bounded binary inventory; 10 new tests, 49 Python tests pass.
+- Firmware unchanged; installation blocked.
+
+## Stage 8A.W1 — Wi-Fi-first (2026-12-04)
+- Read-only Wi-Fi telemetry in authenticated status API; OTA explicitly unsupported.
+- Linux default system-header fix; native/UBSan 449 each, Python 39; target build blocked.
+- Source only, hardware gate 0, no writes to physical device. See STAGE-8A.W1-REPORT.md.
+
+## Stage 8A.2 — Hardware Discovery (2026-12-02)
+- macOS USB inventory не показав зовнішнього пристрою чи USB-UART serial port; апаратна ідентифікація та factory backup заблоковані.
+- esptool.py v3.0 та backup verifier перевірені локально; 7 verifier unit tests пройшли. Жодної команди до пристрою не надсилали.
+- Не змінювали прошивку, GPIO або Flash; GD_VERIFIED_HARDWARE=0. Stage 8A.3/8B не починали.
+
+## Stage 8A.1 — Target Verification Candidate (2026-12-02)
+- Незалежно перевірено Stage 8A source candidate, PlatformIO-конфігурацію та мережеву/безпекову поведінку.
+- Виправлено сумісність Core timeout patch із чистим Arduino Core 3.1.2 та додано ідемпотентний регресійний тест.
+- Очищаються додаткові тимчасові копії чутливих даних LocalAdmin та HTTPClient Authorization; збережено redaction заголовка у debug-логу.
+- Виправлено класифікацію зовнішніх json-c заголовків у host C++11/UBSan scripts, щоби сторонні попередження не ламали -Werror.
+- Пройшли 434 native, 434 UBSan, 39 Python, 22 HTTP/Chromium DOM перевірки та дві чисті ESP8266 build-only компіляції.
+- Новий firmware/LittleFS — candidate NOT APPROVED. Апаратна кваліфікація, фактичні TLS/heap/watchdog виміри та перевірка GPIO залишаються відкритими.
+
+## Stage 8A — Network Reliability (2026-12-02)
+
+- Eligibility-aware scheduler, latched disconnect, reconnect refresh with cooldown, scope reset, foreground checkpoints and timing diagnostics. Native/UBSan 434 checks each; Python 28. Target build blocked. See STAGE-8A-REPORT.md.
+
+## Stage 7C — Reliability & Safety (2026-12-02)
+
+- `WarningPersistence`: запис після обробки відповіді та в runtime loop, без прив’язки до рендерингу; об’єднання змін, повтори 5–60 с, контроль результату, скасування застарілих намірів, повторне узгодження непідтвердженого запису.
+- `LittleFsStateStore`: явні Empty/Healthy/Recovered/Corrupt, блокування provisioning та записів за відсутності валідних слотів при наявності пошкоджених файлів; перевірка парності слота і всього повторно прочитаного payload. Формат GDS7/v1 не змінено.
+- `Runtime`/`AlertService`: історична тривога для локально обраної території відновлюється без підтвердженого зовнішнього ID; моніторинг не активується, стан лишається Unknown.
+- `UkraineAlarmDecoder`: перевірка точного типу регіону після розбору всіх полів; JSON key order не змінює результат.
+- C++ тестові скрипти: `-I` замість `-isystem` для json-c; нові регресійні сценарії. 410 native + 410 UBSan, 28 Python, 22 HTTP/offline DOM.
+- Оновлено label Stage 7C та генератор майбутнього маніфесту. Цільова компіляція заблокована; новий пакет без firmware.bin/littlefs.bin. Hardware gate лишається 0.
+
+## Stage 1 — 2026-11-28
+- Додано незалежну політику стану тривоги та нативні тести.
+- Описано контракт інтеграції, відновлення і межі перевірки.
+- Вихідний проєкт 0.1.0 не змінено: архів недоступний.
+
+## Stage 2 — 2026-11-28
+- Додано ClockCore, NetworkScheduler, DisplayPolicy, 43 нові нативні перевірки.
+- Збережено AlertState та 27 попередніх перевірок без змін.
+- Додано статичний 240×240 візуальний прототип StandBy/Weather/Night/Alert та дизайн-специфікацію.
+- Оригінальний 0.1.0 не знайдено; це не збірка прошивки.
+
+## Stage 3 — Display Integration Candidate (2026-11-28)
+- Додано рендерер RGB565, маски гліфів Inter, адаптер-кандидат TFT_eSPI, фактичні нативні рендери 240 × 240.
+- Часткове оновлення цифр, дати, погоди й статусу; нічний режим та пріоритет тривоги.
+- 21 нова нативна перевірка, 91 загалом. Не для прошивання.
+
+## Stage 4 — Weather (2026-11-28)
+- Модель погоди, кеш, декодер Open-Meteo та кандидат ArduinoJson 6.
+- Погодний екран, градієнт RGB565, нічний режим, спільний кеш годинника й погодного екрана.
+- Захист від застарілих відповідей, неправильних одиниць/типів, зміни міста, прострочених годин; незалежні повідомлення stale/unknown.
+- 43 нові нативні перевірки, 134 загалом; UBSan для 43 погодних перевірок.
+- Реальна мережа, TLS та firmware.bin не перевірені. Не для прошивання.
+
+## Stage 5 — Air Alert Integration Candidate (2026-11-28)
+- Додано строгий декодер карти v2 та сервіс AlertService з перевіркою ідентичності запиту, UID, метаданих HTTP, дедлайну, меж тіла та локального часу отримання.
+- Виправлено зникнення застарілого часткового/жовтого попередження, збережено червону тривогу до явного N.
+- Червоні та бурштинові екрани, окремі stale-представлення; нативні PNG, регресійні тести планувальника і рендерера.
+- Транспорт, токен, повний каталог, firmware build та апаратна перевірка залишаються відкритими. Не для прошивання.
+
+## Stage 6 — Control Center (2026-11-28)
+- Додано SettingsCore, перевірку UTF-8 та діапазонів, нічний розклад, ревізії й контракт атомарного сховища.
+- Додано локальний Apple Settings-подібний вебінтерфейс українською та host-only демосервер, валідацію C++, сесію, CSRF, контроль Origin/Host, ліміти запитів.
+- Додано попередній перегляд наявних RGB565-рендерів, світлу/темну тему, мобільну адаптацію.
+- Неперевірене місто UID 564 недоступне для моніторингу; жодного автоматичного fallback до області.
+- 41 нова нативна перевірка; 20 окремих HTTP/офлайн DOM перевірок. Апаратні дії залишаються заблокованими.
+
+## Stage 7A — 2026-11-28
+- Створено PlatformIO-кандидат, об’єднано ядра через Runtime, додано NTP/TZ, TFT/PWM, TLS і HTTP-кандидат, читання LittleFS.
+- Виправлено свіжість погодного кешу після короткого перепідключення, додано вимкнення моніторингу без помилкового відбою.
+- 43 нові нативні перевірки, включно з DST; цільова компіляція заблокована. Не для встановлення.
+
+## Stage 7B — Firmware Integration Candidate (2026-11-28)
+- Встановлено ізольований PlatformIO Core та додано ідемпотентний timeout shim для ESP8266 Arduino Core 3.1.2: абсолютний бюджет DNS/TCP/TLS handshake, forwarding `setTimeout()` до TLS-контексту й TCP socket, загальний дедлайн задачі через TLS handshake та HTTP I/O. Кожен блокувальний socket-виклик обмежено мінімумом із stream timeout та залишку активних дедлайнів; перевірка сертифікатів не послаблюється.
+- Інтегровано LittleFS зі збереженням версійованих налаштувань у двох CRC32-слотах та відновленням із другого валідного запису; автоформатування вимкнене.
+- Додано HTTPS/TLS 1.2 локальну панель з авторизацією, CSRF, перевіркою Origin, обмеженими запитами й без маршрутів OTA/завантаження файлів.
+- Обмежено Host локальної панелі поточною IPv4 адресою пристрою та нормалізовано порт 443, щоб відхиляти сторонні DNS-імена та DNS rebinding.
+- Уточнено українські підписи панелі: мережеві credentials задаються окремо, OTA недоступне, відсутність підтверджених даних тривоги не означає відбій.
+- Додано окремі RAM-only TLS-сесії для двох API-хостів із максимальним абсолютним строком 10 хвилин; повторна перевірка сертифіката виконується на повному handshake після строку або перезапуску.
+- Додано 29 host fake-LittleFS перевірок ротації слотів, відновлення після короткого запису та пошкодження; погодинні мітки прогнозу обчислюються за зсувом відповіді для координат; прев’ю годинника/ночі переведено на явний стан `unknown`. Повторно пройшли 337 нативних і 337 UBSan перевірок, 9 mock-тестів live Alerts відповіді та 22 HTTP/офлайн DOM-перевірки. Чисту ESP8266 і LittleFS збірку повторено; firmware має однаковий SHA-256, а вміст файлів пройшов readback-звірку. LittleFS hash змінюється через часову мітку створення кореневого каталогу. Timeout shim ідемпотентний.
+- Додано UART-діагностику причин відмови provisioning без журналювання секретів; тимчасові C-буфери SSID, пароля Wi-Fi та адміністративного пароля обнуляються, а пароль адміністратора зберігається сервером лише після перевірки TLS-ключа. Read-only запит `GET /v.json` до наданої IP-адреси завершився TCP timeout; результат зафіксовано у `QA-device-probe.log`, модель і версію не підтверджено.
+- Додано офлайн-утиліту звірки SHA-256 для двох повних резервних копій Flash та 7 синтетичних тестів. esptool 3.0 перевірено через ізольоване Python-середовище PlatformIO; апаратне зчитування не виконувалося.
+- Додано прихований prompt для одного read-only live Alerts.in.ua тесту й C++ probe спільного firmware-декодера. Єдиний запит повернув HTTP 403, тож API map не декодовано й стан тривоги не встановлено; токен не записано до репозиторію, тимчасових файлів або QA-журналів. Дев’ять mock-тестів перевіряють HTTP-валідацію без мережі.
+- Додано зафіксований архів 167 публічних Mozilla CA-коренів для BearSSL CertStore, provenance/ліцензійний запис і офлайн-перевірки хешу, розміру та структури архіву. Публічний `/certs.ar` входить до LittleFS payload; локальні credentials, `/local.json`, серверний сертифікат і приватний ключ не включаються.
+- Закрито LittleFS staging allowlist, відхилення symlink, перевірки нормалізованих часових міток і readback усіх файлів образу; тест підтверджує, що в образі є точні публічні файли. Root creation timestamp самого LittleFS образу генерує `mklittlefs` із годинника хоста, тому повний SHA образу відрізняється між збірками.
+- `LocalAdmin` обмежено спільним 5-секундним бюджетом транзакції; запит панелі пропускається, якщо опитування готового transport Alerts.in.ua настане раніше цього строку. Апаратні затримки та watchdog ще не виміряні.
+- Кандидат firmware: 563,360 Б; SHA-256 `3235647a21274bfc77c3a53c9764ae1007e625c2959466533d9c8b1dc0b21c70`. Профіль збірки: 559,211/1,044,464 Б Flash-секцій, 28,915/32,768 Б IRAM, 42,916 Б суми статичних секцій (+56 Б `.noinit`). Повторні чисті збірки дали однаковий SHA-256 firmware; LittleFS hash — точний для конкретного кандидата, але змінюється разом із root timestamp.
+- Фізичне обладнання, реальний TLS/UI, мережеві тайм-аути, watchdog, heap під навантаженням і відновлення не перевірено. `GD_VERIFIED_HARDWARE=0`; не схвалено для встановлення.
+
+## Stage 7B — повторний QA (2026-11-29)
+- Через `./build-candidate.sh` повторно успішно побудовано ESP8266 і LittleFS кандидати. Firmware SHA-256 збігається з двома попередніми чистими збірками; LittleFS SHA-256 для цього кандидата записано в маніфесті та `SHA256SUMS.txt`, повний образ не є байт-відтворюваним через root timestamp `mklittlefs`.
+- Повторно пройшли 337 нативних, 337 UBSan, 23 Python та 22 HTTP/Chromium DOM-перевірки. Live Open-Meteo відповідь пройшла host-декодер. Alerts.in.ua GET повернув HTTP 403; відповідь не декодовано й актуальний стан тривоги не встановлено.
+- Актуальні журнали: `QA-target-stage7B-2026-11-29.log`, `QA-native-stage7B-2026-11-29.log`, `QA-ubsan-stage7B-2026-11-29.log`, `QA-python-stage7B-2026-11-29.log`, `QA-web-stage7B-2026-11-29.log`, `QA-live-openmeteo-stage7B-2026-11-29.log`, `QA-alert-live-stage7B-2026-11-29.log`.
+- Образи залишаються кандидатами, не схваленими для встановлення. Апаратний gate `GD_VERIFIED_HARDWARE=0`; фізичний пристрій не читали й не записували.
+
+## Stage 7B — очищення JSON та повторні чисті збірки (2026-11-29)
+- Додано гарантоване очищення тимчасового статичного JSON-документа LocalAdmin, який обробляє пароль адміністратора; тіла запиту, cookie та CSRF-буфер і надалі очищаються RAII guard-ами на кожному шляху виходу.
+- Після зміни пройшли 337 нативних, 337 UBSan, 23 Python і 22 HTTP/Chromium DOM-перевірки, повторна цільова збірка та дві чисті збірки ESP8266. Обидві чисті збірки дали firmware SHA-256 `aee0592926fba8a8c6642c04dd669dd1ef8faab9e70cc7e64e8d63561575ae8a` (563,376 Б); Flash-секції 559,227/1,044,464 Б, IRAM 28,915/32,768 Б, статичні секції 42,916 Б + 56 Б `.noinit`.
+- Поточні логи: `QA-native-stage7B-secret-wipe-2026-11-29.log`, `QA-ubsan-stage7B-secret-wipe-2026-11-29.log`, `QA-python-stage7B-secret-wipe-2026-11-29.log`, `QA-web-stage7B-secret-wipe-2026-11-29.log`, `QA-target-stage7B-secret-wipe-2026-11-29.log` і `QA-target-stage7B-clean-secret-wipe-{1,2}.log`. LittleFS payload пройшла readback-перевірку; повний образ змінює hash через timestamp кореня.
+- Live Alerts.in.ua відповіді 403 не декодовано, актуальний стан тривоги не підтверджено. Кандидат не схвалений для встановлення; фізичний пристрій не змінювався.
+
+## Stage 7B — UkraineAlarm API v3 та повторна цільова збірка (2026-11-29)
+- За вибором користувача замінено Alerts.in.ua transport на UkraineAlarm API v3; `/local.json` використовує поле `ukraineAlarmToken`, ключ не додано до репозиторію, candidate images чи QA logs.
+- Звірено офіційний SDK: provider `regionId` — рядок, `/api/v3/regions` — вкладений каталог `states`, scoped endpoint повертає список `AlertRegionModel`. Адаптер, runtime та live probe перейшли на обмежений непрозорий рядковий ID; тести покривають UUID-подібні, довгі, небезпечні та невідповідні ID. Неверифіковане зіставлення Запорізької області лишається порожнім.
+- Live read-only `GET /api/v3/regions` через прихований prompt повернув HTTP 403. Тіло не декодовано, endpoint стану регіону не викликався, причина 403 і валідність ключа не встановлювались. Alert UI та Runtime лишаються Unknown і fail-closed.
+- Пройшли 358 native, 358 UBSan, 28 Python і 22 HTTP/offline DOM перевірки. Після `pio run -t clean` і наступного повторного target build firmware SHA-256 збігся; повний LittleFS hash змінюється через root timestamp. Логи: `QA-target-stage7B-clean-ukrainealarm-2026-11-29.log`, `QA-target-stage7B-repeat-ukrainealarm-2026-11-29.log`. Перебудовано ESP8266-кандидат: 566,448 Б, SHA-256 `c028cdef42caf88779f8342b58bfd6e329cff4305014660f585c42dbda15646b`; Flash 562,303/1,044,464 Б, IRAM 28,915/32,768 Б, статична RAM 43,236 Б + `.noinit` 56 Б.
+- `GD_VERIFIED_HARDWARE=0`; пристрій не читали й не змінювали. Бінарник і LittleFS — кандидати, не схвалені для встановлення.
+
+## Stage 8C.4
+Host client: revalidation of signed paired images and GDO1; read-only factory check, future post-Loader checks/export, real loopback HTTP install/restore rehearsal. Physical writes and activation disabled; no firmware changes.

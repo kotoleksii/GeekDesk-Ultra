@@ -1,0 +1,11 @@
+{
+  "stage": "8A.W3.4",
+  "source": "user-provided macOS build report",
+  "installation": "BLOCKED",
+  "flash_write_enabled": false,
+  "application": {"status":"BASIC_CHECK_ONLY","bytes":568608,"budget_bytes":1044464,"sha256":"9e54698096605dfb104b6257f2dc24f5d9f6c509dd0dc13ac4f04d3b07ab58b6","budget_remaining_bytes":475856},
+  "littlefs": {"status":"BUILD_READBACK_REPORTED","bytes":1024000,"sha256":"ce5901f22e22ced028a2474d84c498f64e17438562e1c5b7387c3834fe66a1c1","wireless_deployment":"BLOCKED"},
+  "admission": {"status":"LOCAL_SIGNATURE_VERIFIED_PINNED","bytes":568608,"sha256":"9e54698096605dfb104b6257f2dc24f5d9f6c509dd0dc13ac4f04d3b07ab58b6","public_key_pem_sha256":"5521300e3a154ebce102c8742f043e034abefc78466d71efe8ba392d3f4ab3d6","littlefs":{"bytes":1024000,"sha256":"ce5901f22e22ced028a2474d84c498f64e17438562e1c5b7387c3834fe66a1c1"}},
+  "loader": {"status":"BASIC_CHECK_ONLY","bytes":282928,"budget_bytes":307200,"sha256":"d81824710013e6f11987a5a609640dfd2b8a2117067ed3ea683bb90e63118425","budget_remaining_bytes":24272},
+  "build_gate":"DEPLOYMENT_DRY_RUN_BUILD_PASS"
+}

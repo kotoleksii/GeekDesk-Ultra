@@ -1,0 +1,5 @@
+Продовжуємо GeekDesk Ultra на Windows. Відкрито повний вихідний пакет GeekDesk-Ultra-Stage8A2-WINDOWS-CONTINUATION-SOURCE-NOT-APPROVED. Спочатку прочитай AGENTS.md, WINDOWS-HANDOFF-STAGE8A2.md, STAGE-8A.2-HARDWARE-DISCOVERY-REPORT.md, HARDWARE-FACTS.md, platformio.ini та QA.md.
+
+Поточний стан: macOS inventory 2026-12-02 та 2026-12-04 не показав зовнішнього USB device або USB-UART порту. Порт, VID/PID, MCU та фізичний Flash size невідомі; chip_id/flash_id/read_flash не запускались; backup немає. Stage 8A.1 firmware лишається NOT APPROVED, GD_VERIFIED_HARDWARE=0; Stage 8A.3/8B не розпочаті.
+
+Продовж hardware discovery лише read-only: знайди USB пристрій у Windows Device Manager/PowerShell. Якщо є один однозначний USB-UART COM-порт, виконай тільки chip_id і flash_id через зафіксований esptool. Не запускай upload/uploadfs/erase/write/OTA, не змінюй GPIO, не відкривай корпус і не натискай BOOT/RESET. Не визначай фізичний Flash за профілем 4M1M. Якщо пристрій не видно або є кілька кандидатів — зафіксуй це і зупинись для уточнення. Не виводь секрети в журнали.

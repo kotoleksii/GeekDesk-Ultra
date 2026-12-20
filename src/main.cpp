@@ -1,0 +1,404 @@
+#include <Arduino.h>
+#include <ESP8266WiFi.h>
+#include <ESP8266HTTPClient.h>
+#include <WiFiClientSecureBearSSL.h>
+#include <CertStoreBearSSL.h>
+#include <LittleFS.h>
+#include <coredecls.h>
+#include <user_interface.h>
+#include <time.h>
+#include <geekdesk/Runtime.h>
+#include <geekdesk/LittleFsStateStore.h>
+#include <geekdesk/LocalAdmin.h>
+#include <geekdesk/TftSurface.h>
+#include <geekdesk/OpenMeteoArduino.h>
+#include <geekdesk/SensitiveBytes.h>
+#include <geekdesk/WarningPersistence.h>
+#include <geekdesk/RecoveryCore.h>
+#include <geekdesk/WifiJournalFs.h>
+#include <geekdesk/UnifiedBoot.h>
+
+using namespace geekdesk;
+namespace {
+constexpr char kyivTZ[]="EET-2EEST,M3.5.0/3,M10.5.0/4";
+constexpr int backlight=5;
+ScreenRenderer* renderer=nullptr;
+// Volatile keeps the complete target code linked even in a build-only candidate.
+volatile bool hardwareApproved=GD_VERIFIED_HARDWARE!=0;
+Runtime runtime;
+SettingsController settingsController;
+LittleFsStateStore settingsStorage;
+WarningPersistence warningPersistence;
+bool warningWriteFailed=false;
+WifiDiagnostics wifiDiagnostics;
+LocalAdmin localAdmin(runtime,settingsController,settingsStorage,wifiDiagnostics);
+BearSSL::CertStore certs;
+BearSSL::Session alertTlsSession,weatherTlsSession;
+uint32_t alertSessionSavedAt=0,weatherSessionSavedAt=0;
+bool alertSessionValid=false,weatherSessionValid=false;
+char body[4097];
+char token[257];
+bool ready=false,certReady=false,adminStartAttempted=false;
+#if GD_RECOVERY_PRIVATE
+recovery::Core recoveryCore;
+bool recoveryActive=false;
+#if defined(GD_RECOVERY_UNIFIED) && GD_RECOVERY_UNIFIED
+bool normalPending=false;
+uint32_t normalStarted=0;
+#endif
+#endif
+volatile bool timeEvent=false;
+uint8_t lastBrightness=255;
+uint32_t lastDraw=0,lastDiagnostic=0;
+uint32_t maxDrawGap=0,maxAlertMs=0,maxWeatherMs=0,maxAdminMs=0;
+void tick(){
+    const bool online=WiFi.status()==WL_CONNECTED;
+    runtime.tick(millis(),online);
+    wifiDiagnostics.observe(online,runtime.monotonicNow());
+}
+void onTime(){timeEvent=true;}
+void logBoot(const __FlashStringHelper* message){Serial.print(F("GEEKDESK: "));Serial.println(message);}
+void logLocalAdminFailure(){Serial.printf("LocalAdmin: startup_failed reason=%u\n",unsigned(localAdmin.startError()));}
+bool calendar(uint64_t utc,DisplayData& d){
+    const time_t t=static_cast<time_t>(utc);if(uint64_t(t)!=utc)return false;
+    tm local{};if(!localtime_r(&t,&local))return false;
+    d.hour=local.tm_hour;d.minute=local.tm_min;d.weekday=(local.tm_wday+6)%7;d.day=local.tm_mday;d.month=local.tm_mon+1;return true;
+}
+bool forecastHour(uint64_t utc,int32_t utcOffset,uint8_t& hour){
+    return localWeatherHour(utc,utcOffset,hour);
+}
+void persistWarning(){
+    const auto result=warningPersistence.sync(runtime.settings().territory,runtime.alertView(),runtime.monotonicNow(),settingsStorage);
+    if(result==WarningPersistence::Result::Failed&&!warningWriteFailed){
+        warningWriteFailed=true;logBoot(F("Не вдалося зберегти стан тривоги; повтор заплановано"));
+    }else if(!warningPersistence.pending()&&warningWriteFailed){
+        warningWriteFailed=false;logBoot(F("Чергу збереження стану тривоги закрито"));
+    }
+}
+void draw(){
+    auto f=runtime.frame(calendar);
+    if(f.policy.brightness!=lastBrightness){analogWrite(backlight,100-f.policy.brightness);lastBrightness=f.policy.brightness;}
+    renderer->render(f.display,f.weather,runtime.settings().city,f.policy.screen,f.policy.nightTint,forecastHour);
+}
+// Foreground checkpoints only: never render or re-enter HTTP from a TLS callback.
+void serviceForeground(bool forceDraw=false){
+    tick();
+    if(timeEvent){timeEvent=false;time_t utc=time(nullptr);if(utc>0)runtime.synchronize(uint64_t(utc));}
+    const uint32_t now=millis(),gap=now-lastDraw;
+    if(forceDraw||gap>=100){
+        if(gap>maxDrawGap)maxDrawGap=gap;
+        lastDraw=now;draw();tick();
+    }
+}
+void recordDuration(uint32_t started,uint32_t& maximum){
+    const uint32_t elapsed=millis()-started;if(elapsed>maximum)maximum=elapsed;
+}
+bool readField(JsonVariantConst v,char* out,size_t cap,bool optional=false){
+    if(v.isNull()&&optional){out[0]=0;return true;}
+    const char* value=v.as<const char*>();if(!value)return false;
+    size_t n=strlen(value);if(n>=cap||(!n&&!optional))return false;
+    for(size_t i=0;i<n;++i)if(uint8_t(value[i])<32||uint8_t(value[i])==127)return false;
+    memcpy(out,value,n+1);return true;
+}
+bool provision(){
+    // No auto-format, no default credentials, no public setup endpoint.
+    // BearSSL may rebuild its certificate index on the approved filesystem.
+    LittleFSConfig fsConfig;fsConfig.setAutoFormat(false);LittleFS.setConfig(fsConfig);
+    if(!LittleFS.begin()){logBoot(F("Не вдалося змонтувати LittleFS; конфігурацію не завантажено"));return false;}
+    if(!settingsStorage.begin()){logBoot(F("Обидва записи налаштувань непридатні; конфігурацію заблоковано, файли збережено"));return false;}
+    if(settingsStorage.recovered())logBoot(F("Сховище пошкоджене; використано останній валідний запис"));
+    const PersistentState& stored=settingsStorage.state();
+    if(!settingsController.restore(stored.settings,stored.revision)||!runtime.configure(settingsController.current())){
+        logBoot(F("Збережені налаштування не пройшли перевірку"));return false;
+    }
+    certReady=certs.initCertStore(LittleFS,"/certs.idx","/certs.ar")>0;
+    if(!certReady)logBoot(F("CertStore відсутній; перевірка зовнішнього TLS недоступна"));
+    char configBytes[1025]{};
+    SensitiveBytes wipeConfig(configBytes,sizeof(configBytes));
+    File file=LittleFS.open("/local.json","r");
+    if(!file||file.size()>1024){if(file)file.close();logBoot(F("/local.json відсутній або завеликий; Wi-Fi не запускається"));return false;}
+    const size_t configSize=file.size();
+    const size_t bytesRead=file.read(reinterpret_cast<uint8_t*>(configBytes),configSize);
+    file.close();
+    if(bytesRead!=configSize){logBoot(F("Не вдалося повністю прочитати /local.json; Wi-Fi не запускається"));return false;}
+    configBytes[configSize]=0;
+    DynamicJsonDocument doc(1536);
+    // Mutable input enables zero-copy parsing; the source buffer is wiped on every exit path.
+    if(deserializeJson(doc,configBytes)){logBoot(F("Помилка JSON у /local.json; Wi-Fi не запускається"));return false;}
+    char ssid[33]={},password[65]={};
+    SensitiveBytes wipeSsid(ssid,sizeof(ssid)),wipePassword(password,sizeof(password));
+    Settings s=settingsController.current();
+    auto clearCredentials=[&](){
+        SensitiveBytes wipeSsidNow(ssid,sizeof(ssid));
+        SensitiveBytes wipePasswordNow(password,sizeof(password));
+        SensitiveBytes wipeTokenNow(token,sizeof(token));
+    };
+    // The journal is authoritative if present; legacy JSON is used only for an empty journal.
+    provisioning::WifiJournalFs wifiBackend;provisioning::Journal wifiJournal;
+    const auto wifiState=wifiJournal.load(wifiBackend);
+    recovery::Credentials journalCredentials{};SensitiveBytes wipeJournal(&journalCredentials,sizeof journalCredentials);
+    bool wifiOk=false;
+    if(wifiState==provisioning::Status::Empty){
+        wifiOk=readField(doc["ssid"],ssid,sizeof(ssid))&&readField(doc["password"],password,sizeof(password),true);
+    }else if(wifiJournal.credentials(journalCredentials)){
+        memcpy(ssid,journalCredentials.ssid,sizeof(ssid));memcpy(password,journalCredentials.password,sizeof(journalCredentials.password));wifiOk=true;
+    }
+    const char* alertTokenField=doc["alertsInUaToken"].isNull()?"ukraineAlarmToken":"alertsInUaToken";
+    bool invalidAlertToken=!readField(doc[alertTokenField],token,sizeof(token),true)||!validOptionalAlertsInUaToken(token);
+    if(invalidAlertToken)std::memset(token,0,sizeof(token));
+    if(!wifiOk){
+        clearCredentials();logBoot(F("Некоректні Wi-Fi поля /local.json; секрети не виводяться у журнал"));return false;
+    }
+    if(!stored.sequence&&!doc["territory"].isNull()){
+        if(!doc["territory"].is<unsigned>()||doc["territory"].as<unsigned>()!=12){clearCredentials();logBoot(F("Непідтверджена територія у /local.json"));return false;}s.territory=12;
+    }
+    if(!sameSettings(s,settingsController.current())){
+        ChangeSet changes;
+        if(settingsController.save(s,settingsController.revision(),settingsStorage,changes)!=SaveResult::Saved){clearCredentials();logBoot(F("Не вдалося зберегти початкові налаштування"));return false;}
+    }
+    if(!runtime.configure(settingsController.current())){clearCredentials();logBoot(F("Початкова конфігурація Runtime відхилена"));return false;}
+    if(stored.warning&&stored.warningUid==runtime.settings().territory)runtime.restoreWarning(stored.warningUid);
+    if(invalidAlertToken)logBoot(F("Alerts.in.ua token некоректний; моніторинг вимкнено, стан Unknown"));
+    else if(!token[0])logBoot(F("Alerts.in.ua token не задано; моніторинг вимкнено, стан Unknown"));
+    if(!runtime.hasAlertRegion())logBoot(F("Територію для Alerts.in.ua не обрано; моніторинг вимкнено"));
+    WiFi.persistent(false);WiFi.mode(WIFI_STA);WiFi.setAutoReconnect(true);WiFi.begin(ssid,password);
+    { SensitiveBytes wipePasswordNow(password,sizeof(password)); }
+    logBoot(F("Конфігурацію завантажено; підключення Wi-Fi запущено"));return true;
+}
+struct Response { AlertHttpResult meta{false,false,false,0,false,0};size_t size=0; };
+class BoundedBodyStream final:public Stream {
+public:
+    BoundedBodyStream(char* destination,size_t capacity):destination_(destination),capacity_(capacity){}
+    int available()override{return 0;}
+    int read()override{return -1;}
+    int peek()override{return -1;}
+    void flush()override{}
+    int availableForWrite()override{return capacity_>size_?int(capacity_-size_):0;}
+    bool outputCanTimeout()override{return false;}
+    size_t write(uint8_t value)override{
+        if(size_>=capacity_)return 0;
+        destination_[size_++]=char(value);return 1;
+    }
+    size_t size()const{return size_;}
+private:
+    char* destination_;size_t capacity_,size_=0;
+};
+Response fetch(const Request& job,const char* url,bool auth){
+    Response r;
+    tick();
+    const uint32_t freeHeap=ESP.getFreeHeap();
+    const uint32_t maxBlock=ESP.getMaxFreeBlockSize();
+    const bool useSmallTlsBuffers=!auth||freeHeap<35000UL||maxBlock<20000UL;
+    const uint32_t minimumHeap=useSmallTlsBuffers?24000UL:35000UL;
+    const uint32_t minimumBlock=useSmallTlsBuffers?16000UL:20000UL;
+    const bool preflightOk=!runtime.cancelled()&&certReady&&runtime.time().valid&&freeHeap>=minimumHeap&&maxBlock>=minimumBlock;
+    if(!preflightOk){
+        if(auth)Serial.printf("Alerts.in.ua preflight denied: heap=%u maxBlock=%u minHeap=%u minBlock=%u cert=%u time=%u cancelled=%u\n",unsigned(freeHeap),unsigned(maxBlock),unsigned(minimumHeap),unsigned(minimumBlock),unsigned(certReady),unsigned(runtime.time().valid),unsigned(runtime.cancelled()));
+        if(!auth)Serial.printf("weather preflight denied: heap=%u maxBlock=%u cert=%u time=%u cancelled=%u\n",unsigned(freeHeap),unsigned(maxBlock),unsigned(certReady),unsigned(runtime.time().valid),unsigned(runtime.cancelled()));
+        return r;
+    }
+    // Share the scheduler's total request budget across DNS, TCP, TLS and HTTP I/O.
+    // This remains synchronous; target latency and watchdog behavior need measurement.
+    BearSSL::Session& session=auth?alertTlsSession:weatherTlsSession;
+    uint32_t& sessionSavedAt=auth?alertSessionSavedAt:weatherSessionSavedAt;
+    bool& sessionValid=auth?alertSessionValid:weatherSessionValid;
+    // Keep volatile, peer-specific resumption data for a fixed maximum of ten minutes.
+    if(sessionValid&&uint32_t(millis()-sessionSavedAt)>=600000UL){session=BearSSL::Session();sessionValid=false;}
+    BearSSL::WiFiClientSecure client;client.setCertStore(&certs);client.setSession(&session);client.setSecureTimeout(auth?6000:4000);client.setTimeout(1000);
+    const bool useMfln=!auth;
+    if(useSmallTlsBuffers){
+        // Weather requires 4096-byte MFLN; low-heap Alerts uses an 8192-byte TLS input buffer.
+        if(!client.setSSLVersion(BR_TLS12,BR_TLS12)){
+            if(auth)logBoot(F("Alerts.in.ua TLS 1.2 недоступний"));
+            return r;
+        }
+        client.setBufferSizes(useMfln?4096:8192,512);
+    }
+    const uint64_t monoNow=runtime.monotonicNow();
+    client.setRequestTimeout(job.deadline>monoNow?uint32_t(job.deadline-monoNow):0);
+    HTTPClient http;http.useHTTP10(auth);http.setTimeout(auth?2000:1000);http.setReuse(!auth);http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
+    const char* keys[]={"Age","Content-Encoding","Transfer-Encoding","Content-Length"};http.collectHeaders(keys,4);
+    if(!http.begin(client,url)){
+        if(auth)logBoot(F("Alerts.in.ua HTTPS connection не створено"));
+        return r;
+    }
+    http.addHeader("Accept-Encoding","identity");http.addHeader("Cache-Control","no-cache");
+    char authorization[sizeof(token)+7]{};
+    SensitiveBytes wipeAuthorization(authorization,sizeof(authorization));
+    if(auth){
+        std::snprintf(authorization,sizeof(authorization),"Bearer %s",token);
+        String authorizationValue(authorization);
+        SensitiveBytes wipeAuthorizationValue(authorizationValue.begin(),authorizationValue.length()+1);
+        http.addHeader(F("Authorization"),authorizationValue);
+    }
+    const int code=http.GET();
+    const int sslError=client.getLastSSLError();
+    const bool connectionAlive=useMfln&&client.connected();
+    const bool mflnNegotiated=useMfln&&client.getMFLNStatus()!=0;
+    const bool mflnOk=!useMfln||(connectionAlive&&mflnNegotiated);
+    serviceForeground();
+    r.meta.status=code>0?uint16_t(code):0;r.meta.verifiedTls=code>0&&mflnOk;r.meta.exactEndpoint=code>0;
+    if(useMfln&&code>0&&!mflnOk){
+        if(auth)logBoot(F("Alerts.in.ua: TLS MFLN 4096 не узгоджено; відповідь відхилено"));
+        else logBoot(F("Open-Meteo: TLS MFLN 4096 не узгоджено; відповідь відхилено"));
+    }
+    if(useMfln)Serial.printf("weather HTTPS: status=%d connected=%u mfln4096=%u heap=%u maxBlock=%u\n",code,unsigned(connectionAlive),unsigned(mflnOk),unsigned(ESP.getFreeHeap()),unsigned(ESP.getMaxFreeBlockSize()));
+    const auto age=http.header("Age");if(age.length()){r.meta.cacheAgeKnown=true;r.meta.cacheAgeSeconds=1;bool digits=true;for(unsigned i=0;i<age.length();++i)if(age[i]!='0')digits=false;if(digits)r.meta.cacheAgeSeconds=0;}
+    const int length=http.getSize();const auto encoding=http.header("Content-Encoding");const auto transfer=http.header("Transfer-Encoding");
+    const bool hasContentLength=http.hasHeader("Content-Length");
+    const auto contentLength=http.header("Content-Length");
+    const bool hasTransferEncoding=http.hasHeader("Transfer-Encoding");
+    const auto framing=classifyAlertsInUaBodyFraming(hasContentLength,contentLength.c_str(),length,hasTransferEncoding);
+    const bool fixedLength=framing==AlertsInUaBodyFraming::ContentLength;
+    const bool closeDelimited=auth&&framing==AlertsInUaBodyFraming::CloseDelimited;
+    const bool identityEncoding=!encoding.length()||encoding=="identity";
+    const bool chunkedWeather=!auth&&hasTransferEncoding&&!hasContentLength&&transfer.equalsIgnoreCase("chunked");
+    if(useMfln)Serial.printf("Open-Meteo framing: code=%d parsedLength=%d hasLength=%u headerLength=%u hasTransfer=%u chunked=%u encodingIdentity=%u agePresent=%u framing=%u mfln=%u alive=%u\n",code,length,unsigned(hasContentLength),unsigned(contentLength.length()!=0),unsigned(hasTransferEncoding),unsigned(chunkedWeather),unsigned(identityEncoding),unsigned(r.meta.cacheAgeKnown),unsigned(framing),unsigned(mflnOk),unsigned(connectionAlive));
+    // Alerts.in.ua uses HTTP/1.0 and may delimit an identity body by connection close.
+    // Weather accepts exact Content-Length or a single bounded chunked identity body.
+    if(mflnOk&&code==200&&(fixedLength||closeDelimited)&&identityEncoding&&!transfer.length()){
+        auto* stream=http.getStreamPtr();
+        if(fixedLength){
+            while(stream&&r.size<size_t(length)&&!runtime.cancelled()){
+                int available=stream->available();if(available>0){int remaining=length-int(r.size);if(available>remaining)available=remaining;int n=stream->read(reinterpret_cast<uint8_t*>(body+r.size),available);if(n>0)r.size+=size_t(n);else break;}
+                else if(!http.connected())break;
+                delay(1);serviceForeground();
+            }
+            r.meta.completeBody=r.size==size_t(length)&&!runtime.cancelled();
+        }else{
+            bool peerClosed=false,overflow=false;
+            while(stream&&!runtime.cancelled()){
+                const int available=stream->available();
+                if(available>0){
+                    const size_t room=AlertsInUaDecoder::maxBody-r.size;
+                    if(!room){overflow=true;break;}
+                    const size_t take=size_t(available)<room?size_t(available):room;
+                    const int n=stream->read(reinterpret_cast<uint8_t*>(body+r.size),take);
+                    if(n>0)r.size+=size_t(n);else break;
+                }else if(!http.connected()){
+                    peerClosed=true;break;
+                }
+                delay(1);serviceForeground();
+            }
+            r.meta.completeBody=peerClosed&&!overflow&&r.size>0&&!runtime.cancelled();
+        }
+        body[r.size]=0;
+    }else if(mflnOk&&code==200&&chunkedWeather&&identityEncoding){
+        BoundedBodyStream sink(body,sizeof(body)-1);
+        const int written=http.writeToStream(&sink);
+        r.size=sink.size();
+        r.meta.completeBody=written>0&&size_t(written)==r.size&&r.size>0&&!runtime.cancelled();
+        body[r.size]=0;
+    }
+    http.end();client.stop();client.clearRequestTimeout();serviceForeground();
+    if(r.meta.verifiedTls&&!sessionValid){sessionSavedAt=millis();sessionValid=true;}
+    if(runtime.cancelled()||job.job==Job::None)r.meta.completeBody=false;
+    if(auth)Serial.printf("Alerts.in.ua HTTPS: httpCode=%d sslError=%d status=%u tls=%u smallBuffer=%u mfln4096=%u complete=%u bytes=%u heap=%u maxBlock=%u\n",code,sslError,unsigned(r.meta.status),unsigned(r.meta.verifiedTls),unsigned(useSmallTlsBuffers),unsigned(mflnNegotiated),unsigned(r.meta.completeBody),unsigned(r.size),unsigned(ESP.getFreeHeap()),unsigned(ESP.getMaxFreeBlockSize()));
+    return r;
+}
+void network(){
+    auto job=runtime.start(certReady,token[0]!=0);if(job.job==Job::None)return;
+    const uint32_t started=millis();
+    if(job.job==Job::Alert){
+        auto r=fetch(job,alertsInUaMapUrl,true);
+        const bool accepted=runtime.completeAlert(job,r.meta,body,r.size);
+        const auto view=runtime.alertView();
+        Serial.printf("Alerts.in.ua decision: accepted=%u state=%u current=%u threat=%u\n",unsigned(accepted),unsigned(view.state),unsigned(view.current),unsigned(view.level));
+        serviceForeground(true);persistWarning();
+    }else {char url[512];WeatherSample sample;bool ok=false;
+        if(weatherUrl(url,sizeof(url),runtime.settings().latitude,runtime.settings().longitude)){
+            auto r=fetch(job,url,false);auto t=runtime.time();
+            const bool eligible=r.meta.verifiedTls&&r.meta.exactEndpoint&&r.meta.status==200&&r.meta.completeBody&&t.valid;
+            const bool decoded=eligible&&decodeWeatherBody(body,r.size,t.utcSeconds,sample);
+            ok=decoded;
+            Serial.printf("Open-Meteo sample: status=%u tls=%u complete=%u bytes=%u decoded=%u\n",unsigned(r.meta.status),unsigned(r.meta.verifiedTls),unsigned(r.meta.completeBody),unsigned(r.size),unsigned(decoded));
+        }
+        tick();
+        const bool accepted=runtime.completeWeather(job,ok,sample);
+        Serial.printf("Open-Meteo cache: accepted=%u\n",unsigned(accepted));
+    }
+    recordDuration(started,job.job==Job::Alert?maxAlertMs:maxWeatherMs);
+}
+}
+namespace {
+void startNormal(bool preprovisioned){
+    pinMode(backlight,OUTPUT);digitalWrite(backlight,HIGH);analogWriteRange(100);analogWriteFreq(1000);
+    static TFT_eSPI tft;static TftSurface surface(tft);static ScreenRenderer screen(surface);renderer=&screen;
+    tft.init();tft.setRotation(0);tft.fillScreen(TFT_BLACK);
+    settimeofday_cb(onTime);configTime(kyivTZ,"pool.ntp.org","time.cloudflare.com");
+    if(preprovisioned){
+        adminStartAttempted=true;
+        if(!localAdmin.begin())logLocalAdminFailure();
+    }else provision();
+    tick();ready=true;lastDraw=millis();draw();
+}
+#if GD_RECOVERY_PRIVATE && defined(GD_RECOVERY_UNIFIED) && GD_RECOVERY_UNIFIED
+void enterRecovery(){
+    // Called only before normal display/admin/service initialization.
+    normalPending=false;ready=false;certReady=false;
+    SensitiveBytes wipeTokenNow(token,sizeof(token));
+    recoveryActive=recoveryCore.activate();
+}
+#endif
+}
+void setup(){
+    Serial.begin(115200);
+#if GD_RECOVERY_PRIVATE && defined(GD_RECOVERY_UNIFIED) && GD_RECOVERY_UNIFIED
+    const auto* reset=ESP.getResetInfoPtr();
+    const auto real=ESP.getFlashChipRealSize(),configured=ESP.getFlashChipSize();
+    if(unified::select(true,true,hardwareApproved,real,configured,false)==unified::Mode::Blocked||
+       !recoveryCore.beginHealth(reset&&reset->reason==REASON_DEFAULT_RST)){logBoot(F("Unified-профіль заблоковано"));return;}
+    if(unified::select(true,true,hardwareApproved,real,configured,recoveryCore.safe())==unified::Mode::Recovery){enterRecovery();return;}
+    if(!provision()){enterRecovery();return;}
+    normalStarted=millis();normalPending=true;return;
+#elif GD_RECOVERY_PRIVATE
+    if(recovery::canStart(true,hardwareApproved,ESP.getFlashChipRealSize(),ESP.getFlashChipSize())){
+        // SDK reason 0 is default/power-on reset; a missing record on warm reset fails closed.
+        const auto* reset=ESP.getResetInfoPtr();
+        recoveryActive=recoveryCore.begin(reset&&reset->reason==REASON_DEFAULT_RST);return;
+    }
+    logBoot(F("Приватний Recovery-профіль заблоковано"));return;
+#else
+    // Public unverified builds do not touch GPIO, Wi-Fi or LittleFS.
+    if(!hardwareApproved||ESP.getFlashChipRealSize()!=4194304UL){logBoot(F("Апаратний запуск заблоковано"));return;}
+    startNormal(false);
+#endif
+}
+void loop(){
+#if GD_RECOVERY_PRIVATE
+    if(recoveryActive){recoveryCore.handle();delay(1);return;}
+#if defined(GD_RECOVERY_UNIFIED) && GD_RECOVERY_UNIFIED
+    if(normalPending){
+        const auto state=unified::connection(WiFi.status()==WL_CONNECTED,WiFi.localIP()!=IPAddress(0,0,0,0),millis(),normalStarted);
+        if(state==unified::Connection::Recovery)enterRecovery();
+        else if(state==unified::Connection::Normal){normalPending=false;startNormal(true);}
+        delay(1);return;
+    }
+#endif
+#endif
+    if(!ready){delay(100);return;}
+    static IPAddress lastAdminIp(0,0,0,0);
+    const IPAddress adminIp=WiFi.localIP();
+    if(!adminStartAttempted&&WiFi.status()==WL_CONNECTED&&adminIp!=IPAddress(0,0,0,0)){
+        adminStartAttempted=true;
+        if(!localAdmin.begin())logLocalAdminFailure();
+    }
+    if(localAdmin.active()&&WiFi.status()==WL_CONNECTED&&adminIp!=IPAddress(0,0,0,0)&&adminIp!=lastAdminIp){
+        Serial.printf("LocalAdmin: https://%u.%u.%u.%u/ (без пароля, локальна підмережа)\n",unsigned(adminIp[0]),unsigned(adminIp[1]),unsigned(adminIp[2]),unsigned(adminIp[3]));
+        lastAdminIp=adminIp;
+    }
+    serviceForeground();
+    persistWarning();
+    serviceForeground();
+    network();
+    serviceForeground();
+    const bool alertTransportReady=certReady&&token[0]&&runtime.hasAlertRegion()&&runtime.time().valid&&WiFi.status()==WL_CONNECTED;
+    if(!runtime.busy()&&(!alertTransportReady||runtime.alertDueIn()>LocalAdmin::maximumTransactionMs)){
+        const uint32_t started=millis();localAdmin.handle();recordDuration(started,maxAdminMs);serviceForeground();
+    }
+    if(uint32_t(millis()-lastDiagnostic)>=60000){lastDiagnostic=millis();Serial.printf("heap=%u maxBlock=%u drawGapMaxMs=%lu alertMaxMs=%lu weatherMaxMs=%lu adminMaxMs=%lu\n",ESP.getFreeHeap(),ESP.getMaxFreeBlockSize(),static_cast<unsigned long>(maxDrawGap),static_cast<unsigned long>(maxAlertMs),static_cast<unsigned long>(maxWeatherMs),static_cast<unsigned long>(maxAdminMs));}
+#if GD_RECOVERY_PRIVATE && defined(GD_RECOVERY_UNIFIED) && GD_RECOVERY_UNIFIED
+    recoveryCore.observeNormal(ready&&WiFi.status()==WL_CONNECTED&&WiFi.localIP()!=IPAddress(0,0,0,0));
+#endif
+    delay(1);
+}

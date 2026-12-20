@@ -1,0 +1,60 @@
+{
+  "stage": "8A.W5.1",
+  "installation": "BLOCKED",
+  "flash_write_enabled": false,
+  "application": {
+    "status": "BASIC_CHECK_ONLY",
+    "bytes": 578480,
+    "budget_bytes": 1044464,
+    "sha256": "796e08c302c8564aa59009ffa1e5fc8b37a2fa70b8c04dd9104e57bb31c37ea1",
+    "budget_remaining_bytes": 465984
+  },
+  "littlefs": {
+    "status": "BUILD_READBACK_REPORTED",
+    "bytes": 1024000,
+    "sha256": "27c5919be2c54133bcb582bb3bf1bd9d05583f463abcb9e783d6a0842e236953",
+    "wireless_deployment": "BLOCKED"
+  },
+  "loader": {
+    "status": "BASIC_CHECK_ONLY",
+    "bytes": 282928,
+    "budget_bytes": 307200,
+    "sha256": "9aea6baf95994b6a2604a982dde7e7d569f244223f4b8a1f045022991ace5267",
+    "budget_remaining_bytes": 24272
+  },
+  "build_gate": "UNIFIED_BUILD_PASS",
+  "recovery_profile": "PRIVATE_UNIFIED_BOOT_HEALTH",
+  "application_role": "UNIFIED_HARDWARE_GATED",
+  "normal_runtime_enabled": false,
+  "fallback_scope": "BOOT_ONLY",
+  "target_runtime_verification": "NOT_RUN",
+  "persistent_provisioning": "HOST_TRANSACTION_ONLY_TARGET_READ_ONLY",
+  "normal_application": {
+    "status": "BASIC_CHECK_ONLY",
+    "bytes": 570288,
+    "budget_bytes": 1044464,
+    "sha256": "4bc29fd4c0b92e55ec07073da6d1fecbe6b370e80f0c5c3d9444e789d72b9553",
+    "budget_remaining_bytes": 474176,
+    "role": "PUBLIC_HARDWARE_GATED"
+  },
+  "ota_verification": {
+    "status": "LOCAL_TEST_SIGNATURE_VERIFIED",
+    "image_sha256": "796e08c302c8564aa59009ffa1e5fc8b37a2fa70b8c04dd9104e57bb31c37ea1",
+    "test_revision": 2,
+    "revision_floor": 1,
+    "envelope_bytes": 578784,
+    "scope": "UNIFIED_RECOVERY_DRY_RUN_ONLY",
+    "target_verification": "NOT_RUN",
+    "public_key_pem_sha256": "31d6c6e1f316362711d2c704a2722c5aa87df9f8b4d9c643e6f4d7b88e5eb4a6"
+  },
+  "admission": {
+    "status": "LOCAL_SIGNATURE_VERIFIED_PINNED",
+    "bytes": 578480,
+    "sha256": "796e08c302c8564aa59009ffa1e5fc8b37a2fa70b8c04dd9104e57bb31c37ea1",
+    "public_key_pem_sha256": "4919bc93569f2830b331a4528f6767fd7235701e0e02fff4ca0ac8c9c5f387a3",
+    "littlefs": {
+      "bytes": 1024000,
+      "sha256": "27c5919be2c54133bcb582bb3bf1bd9d05583f463abcb9e783d6a0842e236953"
+    }
+  }
+}

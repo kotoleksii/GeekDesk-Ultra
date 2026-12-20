@@ -1,0 +1,90 @@
+{
+  "latitude": 47.85,
+  "longitude": 35.12,
+  "utc_offset_seconds": 7200,
+  "timezone": "Europe/Kyiv",
+  "current_units": {
+    "time": "unixtime",
+    "temperature_2m": "°C",
+    "apparent_temperature": "°C",
+    "weather_code": "wmo code",
+    "is_day": ""
+  },
+  "hourly_units": {
+    "time": "unixtime",
+    "temperature_2m": "°C",
+    "weather_code": "wmo code",
+    "is_day": "",
+    "precipitation_probability": "%"
+  },
+  "daily_units": {
+    "time": "unixtime",
+    "temperature_2m_min": "°C",
+    "temperature_2m_max": "°C"
+  },
+  "current": {
+    "time": 1795854600,
+    "temperature_2m": 5.1,
+    "apparent_temperature": 2.3,
+    "weather_code": 2,
+    "is_day": 1
+  },
+  "daily": {
+    "time": [
+      1795816800
+    ],
+    "temperature_2m_min": [
+      1.2
+    ],
+    "temperature_2m_max": [
+      7.3
+    ]
+  },
+  "hourly": {
+    "time": [
+      1795852800,
+      1795856400,
+      1795860000,
+      1795863600,
+      1795867200,
+      1795870800,
+      1795874400
+    ],
+    "temperature_2m": [
+      5,
+      6,
+      7,
+      7,
+      6,
+      5,
+      4
+    ],
+    "weather_code": [
+      2,
+      2,
+      0,
+      3,
+      61,
+      71,
+      45
+    ],
+    "is_day": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0
+    ],
+    "precipitation_probability": [
+      0,
+      5,
+      0,
+      15,
+      75,
+      null,
+      100
+    ]
+  }
+}

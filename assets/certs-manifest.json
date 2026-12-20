@@ -1,0 +1,11 @@
+{
+  "archive": "certs.ar",
+  "bytes": 190264,
+  "certificate_count": 167,
+  "generated_utc": "2026-11-28",
+  "generator": "esp8266/Arduino libraries/ESP8266WiFi/examples/BearSSL_CertStore/certs-from-mozilla.py",
+  "generator_commit": "ec1d3a5fd42ebbe892fa8a9349ef907359acbba5",
+  "generator_sha256": "6cae11c8d1ee85e767190492edf05d0dd211bc04be97fe838d1f3f9fbec77419",
+  "source": "https://ccadb.my.salesforce-sites.com/mozilla/IncludedCACertificateReportPEMCSV",
+  "sha256": "23346400948bf6aff56337605dfeaee0bf11222050b1ec4208d1e309157827ed"
+}
