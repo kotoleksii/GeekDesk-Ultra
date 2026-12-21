@@ -1,6 +1,6 @@
 # GeekDesk Ultra — Stage 8C.29 LocalAdmin request lifecycle
 
-**Stage 8C.29 — LocalAdmin request lifecycle.** A pending device-status request is cancelled when its tab is hidden or a newer foreground refresh starts, so an obsolete request does not continue using the device connection. The 8-second request bound, visibility-aware refresh, and accessible navigation remain. Two private full-Flash reads now match; a private LittleFS update is staged with all seven non-web payloads preserved. Nothing was written to the device. Hardware gate remains 0; device acceptance is still open. See the [report](STAGE-8C.29-REPORT.md).
+**Stage 8C.29 — LocalAdmin request lifecycle.** A pending device-status request is cancelled when its tab is hidden or a newer foreground refresh starts. The private C29 LittleFS image was installed at `0x300000` with esptool readback verification; the firmware remains Stage 8C.20 and the public gate remains 0. UART afterward confirmed fresh active Alerts.in.ua data for UID 12 and an accepted, fully decoded chunked Open-Meteo response. The synchronous requests still pause drawing for up to 5.25 seconds. LocalAdmin's current address and `/api/status` response remain unverified, and physical display/recovery acceptance is open. See the [report](STAGE-8C.29-REPORT.md).
 
 ## Earlier stages
 
