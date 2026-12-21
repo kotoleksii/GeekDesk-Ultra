@@ -47,6 +47,10 @@ def is_excluded(relative: Path) -> bool:
         return True
     if relative.suffix.lower() == ".zip" and relative.name.startswith("GeekDesk-Ultra-Stage"):
         return True
+    if relative.name.startswith("GeekDesk-Ultra-Stage") and relative.name.endswith(".zip.sha256"):
+        return True
+    if relative.name.startswith("QA-") and relative.suffix.lower() == ".log":
+        return True
     if relative.name in EXCLUDED_BASENAMES:
         return True
     if relative.suffix.lower() in PRIVATE_SUFFIXES or relative.suffix.lower() in {".pyc", ".pyo"}:
@@ -85,7 +89,7 @@ def make_manifest(files: list[Path]) -> bytes:
     lines = [
         "# SHA-256 manifest for the Stage 8C.24 source candidate archive.",
         "# Hashes cover archived files except this manifest itself.",
-        "# Generated .pio/artifacts, previous-stage manifests, OS caches and private credentials are excluded.",
+        "# Generated .pio/artifacts, previous-stage archives and manifests, raw QA logs, OS caches and private credentials are excluded.",
         "# From the extracted package root, verify with: shasum -a 256 -c SOURCE-SHA256SUMS-8C24.txt",
     ]
     for path in files:
@@ -173,7 +177,7 @@ def main() -> int:
     print(f"PASS: source archive CRC and SHA-256 manifest verified ({count} files)")
     print(f"Archive: {archive.relative_to(ROOT)} ({size} bytes)")
     print(f"Archive SHA-256 sidecar: {sidecar.relative_to(ROOT)}")
-    print("Excluded: .pio, artifacts, old checksum manifests, OS caches and private credentials")
+    print("Excluded: .pio, artifacts, previous-stage manifests, raw QA logs, archive sidecars, OS caches and private credentials")
     print("Status: source candidate only; GD_VERIFIED_HARDWARE=0; no device operation")
     return 0
 

@@ -1,6 +1,6 @@
 # Stage 8C.24 — видимий знак коледжу й доступна діагностика
 
-**Статус: SOURCE CANDIDATE / TARGET BUILD BLOCKED / NOT APPROVED FOR INSTALL.** Плата не читалася й не записувалася; `GD_VERIFIED_HARDWARE=0`.
+**Статус: SOURCE CANDIDATE / TARGET BUILD PASS / NOT APPROVED FOR INSTALL.** Плата не читалася й не записувалася; `GD_VERIFIED_HARDWARE=0`.
 
 ## Зміни
 
@@ -17,9 +17,14 @@
 - `PYTHONPATH=. python3 tests/test_prepare_littlefs.py`: **3/3**; allowlist staging містить 11 публічних файлів, включно з новим `college-logo.png` і CA bundle. Це перевіряє копіювання файлів, не LittleFS image readback.
 - Node `--check` успішно перевірив JavaScript `web/index.html` і вбудованої сторінки діагностики.
 - PNG повноекранного знака отриманий з нативного рендера: точна золота область 172×172 px на 240×240 полотні.
+- ESP8266 build-only пройшов на PlatformIO Core 6.2.0, espressif8266 4.2.1 та Arduino Core 3.1.2. Підготовка й пакети PlatformIO залишились у `.pio` проєкту.
+- Firmware: **635 360 Б**, SHA-256 `684b3c98d24757cbafaff3ff728f787293986116eb0f921a5ede59e73fe51f48`.
+- OTA application slot: **631 211 / 1 044 464 Б** (60.4%; 413 253 Б вільно). IRAM: **28 915 / 32 768 Б** (3 853 Б вільно). Static DRAM: **45 456 / 81 920 Б** (55.5%).
+- LittleFS: **1 024 000 / 1 024 000 Б**; readback усіх **11 файлів пройшов**. SHA-256 `d57fcb5a0db4c15dc2fe7118e460a3530eab1e37db92654ff77ff8cea0e77a26`. У ресурсах 167 CA roots (190 264 Б).
+- Source ZIP містить лише поточні вихідні файли та перевірний manifest; старі ZIP sidecar-и й сирі `QA-*.log` до нього більше не потрапляють.
 
 ## Блокер і межі
 
-`./build-candidate.sh` зупинився до компіляції з `BLOCKED: install PlatformIO Core locally before compiling.` У PATH немає `pio`, Python-модуля PlatformIO немає, а локальний `.pio/platformio-core` не містить CLI. Через це Stage 8C.24 target firmware та LittleFS image **не зібрані**, а цільове розміщення нового asset, target memory/Flash metrics і filesystem readback не підтверджені. Не підмінювати ці результати старим C23 бінарником.
+Початково збірка була заблокована відсутнім PlatformIO. Інструмент встановлено у проєктний `.pio/venv`, а залежності зібрано в ізольований `.pio/platformio-core`; `./build-candidate.sh` завершив firmware, `size`, LittleFS і 11/11 readback без використання C23 бінарника. Жодна команда запису на пристрій не запускалась.
 
-Зміни не впливають на Alerts.in.ua, погодні дані, TLS, частоту мережевих запитів або політику відбою. Синхронний `HTTPClient::GET()` залишається блокувальним транспортом; швидкодію мережевого шляху ця стадія не змінює. Повноекранні картки лишаються по 10 с у рівному 200-секундному циклі; розклад і новий preview ще не перевірені на фізичній платі/браузері. C24 не встановлено.
+Зміни не впливають на Alerts.in.ua, погодні дані, TLS, частоту мережевих запитів або політику відбою. Синхронний `HTTPClient::GET()` залишається блокувальним транспортом; швидкодію мережевого шляху ця стадія не змінює. Повноекранні картки лишаються по 10 с у рівному 200-секундному циклі; розклад, preview у браузері та фізичний рендер не перевірені на платі. C24 не встановлено. Збірка й LittleFS readback підтверджують вихідний candidate, але не підтверджують TFT CS, реальну Flash-розмітку, надійність відновлення, watchdog або тривалу роботу.

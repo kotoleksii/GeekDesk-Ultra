@@ -1,6 +1,9 @@
+Warning: truncated output (original token count: 12457)
+Total output lines: 183
+
 # GeekDesk Ultra — Stage 8C.24 HomeView and accessible diagnostics
 
-**Stage 8C.24 — visible college identity and accessible local screens.** The Home signature is 32 px (up from 22 px); the native full-screen college render is now available as an automatic-saver preview in LocalAdmin. Diagnostics follows system light/dark, larger text, 44 px touch target, semantic name/value pairs, high contrast and forced colors. Native and UBSan: 557/557; gallery and LittleFS staging tests: 3/3 each; both page scripts pass Node syntax checks. ESP8266 target build is blocked because `pio` and PlatformIO Core are unavailable; C24 was not built or installed. Hardware gate remains 0; `HTTPClient::GET()` remains synchronous. [Report](STAGE-8C.24-REPORT.md).
+**Stage 8C.24 — visible college identity and accessible local screens.** The Home signature is 32 px (up from 22 px); the native full-screen college render is available as an automatic-saver preview in LocalAdmin. Diagnostics follows system light/dark, larger text, a 44 px touch target, semantic name/value pairs, high contrast and forced colors. Native/UBSan: 557/557; gallery and LittleFS staging tests: 3/3 each; both page scripts pass Node syntax checks. ESP8266 target build PASS: firmware 635,360 B, app slot 631,211/1,044,464 B, IRAM 28,915/32,768 B, static DRAM 45,456/81,920 B; LittleFS readback 11/11. Hardware gate remains 0; C24 was not installed and `HTTPClient::GET()` remains synchronous. [Report](STAGE-8C.24-REPORT.md).
 
 ## Previous stage
 
@@ -47,104 +50,7 @@ HomeView залишається основним екраном; повноек�
 
 **Stage 8B.1 — історичний SOURCE NOT APPROVED.** Автономний аудит дисплея: спільні RGB565 токени, компонування температури за метриками, центрований короткий прогноз, контраст статусу й тривоги, 23 нативні кадри та узгоджене вебпрев’ю. Native/UBSan PASS (31 display, 49 weather у кожному); Python 49+84, Web 22/22. Target BLOCKED_TOOLCHAIN. `python3 tools/build_display_audit.py` — build-only, наявна Release Authority, очікуваний `QUALIFICATION_BUILD_PASS`. [Галерея](design/preview.html), [звіт](STAGE-8B.1-REPORT.md). Stage 8B дозволено лише offline; фізичний запис і апаратний запуск залишаються заблокованими.
 
-**Stage 8A.W5.4 — історичний SOURCE NOT APPROVED (Mac build QUALIFICATION_BUILD_PASS, rev 4).** Уніфіковано кандидатні режими DOUT / 4 MiB / 40 MHz; додано строгий offline parser двох E9-образів Arduino Core 3.1.2, CRC, XOR, padding, меж сегментів та порівняння eboot секторів усіх трьох бінарників. `python3 tools/build_wifi_qualification.py` — build-only із наявною Release Authority. `QUALIFICATION_BUILD_PASS` означає лише валідність кандидатних файлів. Host 8 нових Python тестів, tools 84/84, main 49/49, Native/UBSan main, Loader і Recovery PASS; target BLOCKED_TOOLCHAIN. W5.3 Mac build PASS із header mismatch — історичний. Фізичний запис, HTTP writer та eboot activation заблоковано. Див. [звіт W5.4](STAGE-8A.W5.4-REPORT.md).
-
-**Stage 8A.W5.3 — історичний SOURCE NOT APPROVED (Mac build PASS; header mismatch).** Installer Core: секторний staging обох pin-образів, readback SHA-256, FF-padding, копіювання LittleFS та підготовка лише пропозиції commit. ESP8266 SDK adapter compile-only, write gate 0, HTTP write routes/RTC activation відсутні. Build-only `python3 tools/build_wifi_installation.py` використовує наявну Release Authority, додає `wireless_installer` з порівнянням заголовків та кандидатною розміткою. Host 170/170 Native і UBSan, Python tools 76/76, main 49/49; target BLOCKED_TOOLCHAIN. W5.2 Mac build PASS — історичний. Див. [звіт W5.3](STAGE-8A.W5.3-REPORT.md).
-
-**Stage 8A.W5.2 — історичний SOURCE NOT APPROVED (Mac build PASS).** Постійна локальна RSA-2048 release authority, явна одноразова ініціалізація, стабільний публічний ключ, ексклюзивне блокування збірки та монотонне резервування ревізій до компіляції. Підпис GDO1 role 2 і paired manifest одним ключем; firmware вбудовує власну ревізію як мінімум, рівні й старі образи відхиляються. OTA залишається dry-run, hardware gate 0. Target BLOCKED_TOOLCHAIN; W5.1 Mac build PASS — історичний. Перша збірка `python3 tools/build_wifi_release.py --init-authority`, наступні без прапорця. Див. [звіт W5.2](STAGE-8A.W5.2-REPORT.md). Нижче історичні записи.
-
-
-**Stage 8A.W5.1 — історичний SOURCE NOT APPROVED (Mac build PASS).** Приватний Unified-профіль поєднує штатний код та Recovery. Спільний RTC Boot Health; вибір режиму до GPIO; за дозволеної апаратури — preflight конфігурації та 20 с на STA/IP, fallback до Recovery до запуску дисплея та HTTPS. Hardware gate 0, поточний Unified-кандидат може лише Recovery (за сумісного Flash); OTA GDO1 role 2 — dry-run. Loader pin-ить Unified, а public normal build лишається контрольним. Host QA: Unified 84/84, Recovery/Boot Health 221/221, OTA 972/972 для кожної ролі (всі у Native й UBSan); Python 49+54. Target BLOCKED_TOOLCHAIN. W4.4 Mac build PASS — історичний. Команда `python3 tools/build_wifi_unified.py`, очікуваний `UNIFIED_BUILD_PASS`. Див. [звіт W5.1](STAGE-8A.W5.1-REPORT.md). Нижче історичні записи.
-
-
-**Stage 8A.W4.4 — історичний SOURCE NOT APPROVED (Mac build PASS).** GDO1: RSA-2048/SHA-256 перевірка підписаного маніфесту та потокове приймання Recovery-образу через приватний AP, без запису. Тестова authority генерується локально; фіксований floor ревізії не є durable anti-rollback. Host Native/UBSan 969/969 кожен; target BLOCKED_TOOLCHAIN, Core patch BLOCKED. W4.3 Mac build PASS за звітом користувача, історичний. Команда `python3 tools/build_wifi_ota.py`, очікуваний `OTA_VERIFY_BUILD_PASS`. Див. [звіт W4.4](STAGE-8A.W4.4-REPORT.md). Нижче історичні записи.
-
-**Stage 8A.W4.3 — поточний SOURCE NOT APPROVED.** Двослотовий журнал Wi-Fi GDW1, CRC-32, ревізія/CAS, перевірка readback, одноразова пропозиція після STA trial (60 с для підтвердження); запис перевірено тільки з mock backend. Target LittleFS adapter read-only, штатний профіль читає журнал після hardware gate, legacy `/local.json` для Wi-Fi лише за порожнього журналу. Recovery залишається RAM-only. Два окремі target build profiles: `normal_application` (public hardware-gated) та `application` (recovery-only, саме його pin-ить Loader). W4.2 Mac build PASS — історичний (Recovery 370256 Б, Loader 282928 Б); W4.3 target BLOCKED_TOOLCHAIN. `python3 tools/build_wifi_recovery.py`, очікуваний `PROVISIONING_BUILD_PASS`. Flash write/OTA/installation BLOCKED. Див. [звіт W4.3](STAGE-8A.W4.3-REPORT.md). Нижче — історичні записи.
-
-**Stage 8A.W4.2 — історичний SOURCE NOT APPROVED (Mac build PASS за наступним звітом користувача).** Приватний Recovery Boot Health з RTC RAM, 30 с спостереження AP, 3 непідтверджені завантаження → Safe Mode (лише status). Нормальний профіль hardware-gated. W4.1 Mac build PASS (application 573664 Б, Loader 282928 Б) — історичні дані; W4.2 target BLOCKED_TOOLCHAIN. Компіляція: `python3 tools/build_wifi_recovery.py`, очікуваний `BOOT_HEALTH_BUILD_PASS`. Запис Flash/OTA заблоковано. Див. [звіт W4.2](STAGE-8A.W4.2-REPORT.md). Нижче — історичні записи.
-
-**Stage 8A.W4.1 — історичний SOURCE NOT APPROVED.** Приватний Recovery Core до GPIO/LittleFS, AP та авторизований RAM-only Wi-Fi trial; нормальний профіль hardware-gated. W3.4 Mac build PASS (Loader 282928 Б). W4.1 target BLOCKED_TOOLCHAIN; запис Flash/OTA не реалізовано. Команда: `python3 tools/build_wifi_recovery.py`. Див. [звіт W4.1](STAGE-8A.W4.1-REPORT.md). Нижче історичні записи.
-
-
-**Stage 8A.W3.4 — історичний SOURCE NOT APPROVED.** Парний manifest v2, LittleFS dry-run admission, candidate staging layout, host-only sector-copy simulation. W3.3 Mac build PASS (282448 Б Loader); W3.4 target BLOCKED_TOOLCHAIN. Flash write, activation та реальне wireless deployment заблоковані. Main W1 незмінний, hardware gate 0. Див. [звіт W3.4](STAGE-8A.W3.4-REPORT.md). Нижче історичні записи.
-
-
-**Stage 8A.W3.3 — попередній source candidate, NOT APPROVED.** RAM-only image admission; локальний RSA-підпис маніфесту та pin SHA-256, без запису Flash. Main W1 незмінний. 77 нових Native/UBSan checks кожний, 13 нових Python tests. Цільова компіляція W3.3 BLOCKED_TOOLCHAIN; потрібна збірка на Mac через `python3 tools/build_wifi_admission.py`. Див. [звіт](STAGE-8A.W3.3-REPORT.md). Нижче — історичні записи.
-
-
-**Stage 8A.W3.2 — історичний source candidate, NOT APPROVED.** Build-only wrapper підготовлено, 12 нових host-тестів пройдено; target build BLOCKED_TOOLCHAIN. Main W1 та Loader W3.1 runtime незмінні. Див. [звіт](STAGE-8A.W3.2-REPORT.md). Нижче — історичні записи.
-
-
-**Stage 8A.W3.1: окремий діагностичний ESP8266 Loader у `migration-loader/`, приватний AP і read-only status; запис/OTA не реалізовано. SOURCE NOT APPROVED; main W1 / hardware gate 0. Див. [звіт](STAGE-8A.W3.1-REPORT.md).**
-
-
-**Поточний пакет — Stage 8A.W3 Migration Preflight, SOURCE NOT APPROVED (2026-12-04).** Основна прошивка без змін, версія W1. Модель SmallTV-Ultra і версія Ultra-V9.0.50 підтверджені наданою відповіддю /v.json. Offline preflight реалізовано; Python 49/49. Loader, OTA, перенесення LittleFS і відновлення не реалізовані. Див. [STAGE-8A.W3-PREFLIGHT-REPORT.md](STAGE-8A.W3-PREFLIGHT-REPORT.md).
-
-
-**Поточний source candidate — Stage 8A.W1 Wi-Fi-first, NOT APPROVED (2026-12-04).** Див. [STAGE-8A.W1-REPORT.md](STAGE-8A.W1-REPORT.md). Native/UBSan 449 кожний, Python 39; ESP8266 build заблоковано через відсутність PlatformIO. OTA не реалізовано, hardware gate 0. Нижче — історичні записи попередніх етапів.
-
-
-**Поточний етап — Stage 8A.2 Hardware Discovery, BLOCKED: macOS не бачить USB-пристрій або USB-UART порт. Firmware Stage 8A.1 лишається NOT APPROVED; див. STAGE-8A.2-HARDWARE-DISCOVERY-REPORT.md.**
-
-
-**Історичний етап — Stage 7C (Reliability & Safety), source candidate, НЕ схвалено для встановлення.** Нативні перевірки пройшли, але цільова компіляція заблокована через відсутність PlatformIO. Попередні показники пам’яті, хеші та звіти Stage 7B нижче є історичними, не результатами Stage 7C. Бінарники Stage 7B навмисно вилучено з нового пакета; вони залишаються в оригінальному архіві. Див. [STAGE-7C-REPORT.md](STAGE-7C-REPORT.md).
-
-Stage 8A.1 build artifact-и залишаються кандидатами NOT APPROVED. Stage 8A.2 не ідентифікував плату, бо USB не перелічено; backup не створено, hardware gate GD_VERIFIED_HARDWARE=0. Деталі: STAGE-8A.2-HARDWARE-DISCOVERY-REPORT.md.
-
-Описи Stage 1–6 нижче пояснюють контракти ядра й первісний стан окремих модулів. Згадки «ще не реалізовано» в тих розділах стосуються модульного етапу; поточний стан їх інтеграції в ESP8266 описано у FIRMWARE-INTEGRATION.md та Stage 8A.1 звіті. Фізичний пристрій не перевірявся.
-
-## Модуль
-`include/geekdesk/AlertState.h` — політика стану тривоги без Arduino, мережі, динамічної пам'яті чи залежностей. `tests/alert_state_test.cpp` — нативні регресійні перевірки. `./run-native-tests.sh` — запуск через C++11 компілятор.
-
-Стан Unknown не означає відбій. При втраті зв'язку або старінні даних останнє підтверджене активне попередження зберігається. Частковий або попередній стан не знімає активне попередження. Зміна території скидає контекст і відкидає попередні відповіді. Після перезапуску відновлена історична тривога не вважається свіжою.
-
-## Контракт інтеграції
-- Один послідовний запит за раз, `beginRequest()` повертає ідентифікатор, `accept()` або `fail()` споживають його. Адаптер перевіряє HTTPS/TLS, HTTP-код, повноту відповіді, територію, джерело та доступні часові мітки. Не передавати Clear для порожніх, пошкоджених або неоднозначних даних.
-- 64-бітний монотонний годинник від запуску; не передавати сирий 32-бітний millis() чи NTP epoch. У виробничому коді потрібне безперервне розширення millis() з обліком переповнення.
-- TTL 60 секунд — початкова політика локальної свіжості отримання, НЕ гарантія актуальності даних провайдера. Відомі помилки з'єднання скидають свіжість негайно. Відсутність часу джерела потрібно позначати окремо.
-- Під час активного `warning` Clock/Home лишається основним екраном із постійною компактною карткою; повноекранний Warning має окремий короткий розклад. Unknown + warning зберігає останню відому тривогу й показує очікування оновлення. Partial: часткова тривога, точний стан обраної території потребує уточнення. Preliminary: попередня загроза. Не підміняти ці стани відбоєм.
-- Цей незалежний модуль не виконує збереження чи мережеві запити. У прошивці територіальне налаштування, планувальник, час, TLS і Alerts.in.ua інтегровані окремими модулями; двослотове сховище зберігає налаштування та історичну активну тривогу. OTA не реалізовано. Модуль не визначає час початку тривоги.
-
-## Джерела
-- https://github.com/GeekMagicClock/smalltv-ultra
-- https://github.com/giovi321/smalltv-mod (WTFPL)
-- https://github.com/u1pns/smalltv-ultra (MIT)
-- https://github.com/iodn/geekmagic-tv-esp8266 (MIT)
-- https://github.com/robinlanger/glancebox (MIT)
-- https://giovi321.github.io/smalltv-mod/getting-started/hardware/
-- https://devices.esphome.io/devices/geekmagic-ultra/
-- https://devs.alerts.in.ua/webservice
-- https://devs.alerts.in.ua/topics
-- https://open-meteo.com/en/docs
-- https://arduino-esp8266.readthedocs.io/en/stable/esp8266wifi/bearssl-client-secure-class.html
-
-## Stage 2 — незалежні компоненти ядра
-`ClockCore.h`: 64-бітний монотонний час, валідований UTC-якір, робота без мережі до знеструмлення. Межі часу 2020–2099 є перевіркою правдоподібності, не доказом справжності NTP. Stage 7B адаптер використовує `configTime` і правила Europe/Kyiv; NTP не автентифікований криптографічно, а час перевіряється лише на правдоподібність. DST не перевірявся на ESP8266.
-
-`NetworkScheduler.h`: один HTTPS-транспорт, пріоритет тривоги, резерв часу перед наступною перевіркою, backoff і дедлайни 8/10 с. У Stage 7B дедлайн задачі передається до BearSSL і обмежує DNS/TCP/TLS handshake, HTTP заголовки та тіло; адаптер лишається синхронним і може затримати рендер до завершення або тайм-ауту задачі. `finish()` повідомляє завершення запиту, але не є дозволом публікувати дані. До зміни стану перевіряються id, дедлайн, онлайн-стан, територія та валідність відповіді. TLS-перевірка вимагає встановленого часу; `setInsecure()` не використовується. Реальну затримку на ESP8266 ще не виміряно. Деталі тайм-аутів: [FIRMWARE-INTEGRATION.md](FIRMWARE-INTEGRATION.md).
-
-`DisplayPolicy.h`: попередження має пріоритет, яскравість не нижче 35% при попередженні, навіть коли вночі встановлено 0. Айдентика коледжу показується статичним екраном у циклі: 8 секунд після 60 секунд роботи, далі раз на 30 хвилин; активне/застаріле попередження повністю блокує цей екран. Малий знак коледжу в alert view не перекриває рівень, дію чи територію. PNG та маска походять з наданого логотипу. Фізично новий рендер ще не перевірено. PWM адаптер цільово скомпільовано, але фактичну підсвітку та GPIO потрібно перевірити на пристрої. `design/preview.html`: браузерний ескіз 240×240, не live firmware UI. `design/DESIGN.md`: специфікація та відомі прогалини.
-
-## Stage 3 — графіка годинника
-`DisplayRenderer.h`: рендеринг RGB565 у приймач `Surface`, без повноекранного буфера у прошивці. Фіксовані комірки цифр, оновлення лише змінених символів, дата, компактна температура, прості власні погодні піктограми, стан тривоги, повноекранне попередження, нічний режим, недоступні/застарілі дані. `DisplayData` отримує місцевий час і стан від Runtime; сам рендерер не синхронізує NTP, не застосовує DST та не завантажує API. Погодний екран інтегровано через `WeatherRenderer.h`; тривалість тривоги не показується, бо обране джерело не надає потрібного часу початку. `TftSurface.h` і TFT_eSPI адаптер цільово скомпільовані. GPIO, ST7789, SPI, порядок байтів, обертання, інверсію та PWM ще треба перевірити на фізичному пристрої. У профілі збірки `TFT_CS=15`, але реверс-інжиніринговий опис сумісного SmallTV Ultra вказує на CS, прив’язаний до GND; цей конфлікт лишається відкритим. Частковий рендеринг збережено; об'єкти створюються один раз у `src/main.cpp`.
-
-`DisplayGlyphs.h`: згенеровані 4-бітові маски відкритого Inter, PROGMEM для ESP8266. Генератор: `tools/generate_glyphs.py` (потребує Pillow і локально встановленого Inter). Ліцензія та атрибуція: `licenses/Inter.txt`. Оригінальні файли шрифтів не включено. `design/renders/` — фактичні PNG із нативного RGB565 рендерера з демонстраційними значеннями. `design/preview.html` залишається концептом Stage 2, не джерелом фактичних PNG.
-
-TFT_eSPI API: https://github.com/Bodmer/TFT_eSPI/blob/master/TFT_eSPI.h . Порядок байтів адаптера підлягає перевірці на фізичному дисплеї.
-
-## Stage 4 — погодний модуль та Apple Weather
-`WeatherCore.h`: модель поточної погоди й шести майбутніх годин, RAM-кеш, захист від відповіді попереднього населеного пункту, старих і повторних відповідей, TTL 30 хвилин, негайна позначка неактуальності після помилки/відсутності Wi-Fi. Після знеструмлення кеш не відновлюється: погода недоступна до успішного запиту. Не записуємо кожну відповідь у Flash.
-
-`OpenMeteoDecode.h`: спільний строгий декодер схеми Open-Meteo, типів, одиниць, часових міток, масивів та WMO-кодів. `OpenMeteoArduino.h`: адаптер ArduinoJson **6.x**, обмеження тіла й JSON-документа 4096 байтів, без копіювання рядків у документі (mutable input); адаптер входить до успішної цільової компіляції ESP8266. Stage 7B також додає синхронний HTTP/TLS транспорт у `src/main.cpp`; один live Open-Meteo response пройшов host-перевірку спільного декодера, але не ESP8266 TLS. Запит за координатами, рекомендована частота 15 хвилин, 7 погодинних записів з поточною годиною, 6 майбутніх у кеші, 1 доба; `timezone=auto`, `timeformat=unixtime`, Celsius. П'ять комірок видно одночасно на LCD; шоста з'являється при закінченні попередньої години. Ймовірність опадів стосується попередньої години до мітки прогнозу; null не замінюється нулем.
-
-Stage 7B транспорт використовує `weatherUrl()` для координат із налаштувань, перевірений BearSSL CertStore, HTTP 200, повноту й розмір тіла до 4096 Б, і відхиляє відповідь після скасування запиту. TLS з'єднання закривається перед декодуванням JSON для зниження пікового heap. Геокодування та UI вибору міста ще не реалізовані; координати вводяться вручну. Підписи годинного прогнозу для будь-яких координат рахуються за `utc_offset_seconds` із відповіді. Провайдер фіксує цей зсув на всю відповідь, тому DST-перехід усередині шестигодинного вікна може зсунути мітки. Один live-запит успішно декодовано; DST-перехід, межі доби та форма відповіді біля опівночі потребують окремої перевірки.
-
-`WeatherRenderer.h`: погодний екран RGB565, вертикальні градієнти з 2×2 dithering, власні векторні символи, тонкі цифри Inter Display Light, нічний режим і окремі повідомлення freshness. При активній тривозі Runtime повертає Clock/Home, крім рівного 10-секундного слота погоди, де залишається компактний фактичний статус тривоги; прямий погодний renderer за замовчуванням зберігає захист і не ховає тривогу. Не використовує повноекранний framebuffer на пристрої. `design/weather-gallery.png` — фактичні нативні рендери 240×240 з синтетичними даними.
-
-Дані: Open-Meteo (CC BY 4.0; https://open-meteo.com/en/license). Безкоштовний API для некомерційного використання, без гарантій доступності: https://open-meteo.com/en/terms . Документація: https://open-meteo.com/en/docs . Атрибуція має також бути в майбутньому вебінтерфейсі. Локальні тести: потрібні C++11, pkg-config, libjson-c-dev; `./run-native-tests.sh`. Рендери: `mkdir -p /tmp/gd-renders && ./run-native-tests.sh /tmp/gd-renders`.
-
-## Alerts.in.ua — поточний єдиний провайдер
-`include/geekdesk/AlertsInUa.h` декодує офіційну v2 IoT-карту `https://api.alerts.in.ua/v2/iot/active_air_raid_alerts.json`. Документація підтверджує UID 12 для Запорізької області. `N` означає відбій, `R` — активну червону тривогу, `Y` — жовту попередню загрозу, `P` — часткову тривогу, пробіл — непризначений UID. Декодер приймає задокументовану карту без лапок або простий JSON-рядок, не обрізає початкові пробіли, а невідомі символи, помилки, надмірний розмір і відсутній UID дають Unknown. Транспорт вимагає перевірений TLS, HTTP 200, повне тіло до 4096 Б і відсутній або нульовий `Age`; авторизація йде в `Authorization: Bearer …`.
+**Stage 8A.W5.4 — історичний SOURCE NOT APPROVED (Mac build QUALIFICATION_BUILD_PASS, rev 4).** Уніфіковано кандидатні режими DOUT / 4 MiB / 40 MHz; додано стро…6457 tokens truncated…й розмір і відсутній UID дають Unknown. Транспорт вимагає перевірений TLS, HTTP 200, повне тіло до 4096 Б і відсутній або нульовий `Age`; авторизація йде в `Authorization: Bearer …`.
 
 Поточне налаштування — область UID 12. Місто Запоріжжя має окремий UID 564, але UI не пропонує його й не підміняє область автоматично. Відсутність `Age` або `Age: 0` не доводить свіжість джерела; карта не має часової мітки.
 
