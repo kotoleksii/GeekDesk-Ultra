@@ -1,12 +1,14 @@
-# GeekDesk Ultra — Stage 8C.22 render stability
+# GeekDesk Ultra — Stage 8C.23 HTTP response safety
 
-**Stage 8C.22 — стабільний footer-only repaint.** Зміна свіжості погоди або статусу тривоги перемальовує тільки нижню смугу. Повний native-набір: 528 перевірок; ESP8266 target build і LittleFS readback пройшли. Firmware 634 128 Б, public gate=0; на плату не записували. [Звіт](STAGE-8C.22-REPORT.md).
+**Stage 8C.23 — shared fail-closed HTTP framing policy.** Alerts.in.ua and Open-Meteo now use one pure C++ response policy for status, Content-Length, close-delimited and chunked framing, identity encoding, body limits and Age metadata. The full native and UBSan suites pass (**555 checks each**), including 27 new policy cases. ESP8266 target build: firmware 634 544 Б (`6296f171…`), app slot 630 387/1 044 464 Б, IRAM 28 915/32 768 Б, static DRAM 45 440 Б + 56 Б `.noinit`; LittleFS readback 10/10. Gate=0; no device write. Synchronous `HTTPClient::GET()` remains a separate latency issue. [Report](STAGE-8C.23-REPORT.md).
 
+## Previous stage
 
-**Stage 8C.21 — HomeView cadence recovery.** Після короткого збою Alerts той самий підтверджений сигнал більше не перезапускає розклад карток. Головна залишається основним екраном з малою плашкою тривоги; погода, знак коледжу й повноекранне попередження мають рівні 200-секундні слоти по 10 секунд. Native runtime: 75 перевірок пройшли; ESP8266 target build і LittleFS readback пройшли. Публічний gate=0; на платі C21 ще не перевіряли. [Звіт](STAGE-8C.21-REPORT.md).
+**Stage 8C.22 — footer-only repaint.** Зміни свіжості погоди або статусу тривоги перемальовують тільки нижню смугу погодного екрана. Повний native-набір (**528 перевірок**) та ESP8266 target build пройшли; firmware 634 128 Б, gate=0, LittleFS readback 10/10. Кандидат лишається NOT APPROVED для встановлення; фізичний екран не змінювали. [Звіт](STAGE-8C.22-REPORT.md).
 
+**Stage 8C.21 — виправлення таймера HomeView.** Після втрати свіжості та повторного підтвердження тієї самої тривоги розклад повноекранних карток більше не починає цикл заново. Головна лишається між картками; активна тривога й надалі має малу постійну плашку та періодичні повноекранні картки погоди, знака коледжу й тривоги. Target build PASS, public hardware gate=0; реальна ротація після встановлення ще не підтверджена. [Звіт](STAGE-8C.21-REPORT.md).
 
-**Stage 8C.20 — firmware-hosted performance page.** Діагностика відкривається на `https://<ip>/diagnostics`; сторінка зберігається у flash-коді, тому для її показу LittleFS оновлювати не потрібно. Вона отримує лише read-only `/api/status` на вимогу й не опитує пристрій у фоні. Target build PASS: firmware 634 176 Б, 630 019/1 044 464 Б у слоті, 28 915/32 768 Б IRAM, 45 440 Б static DRAM + 56 Б `.noinit`; публічний gate лишився 0. На плату не записували; це все ще кандидат, не для встановлення. [Звіт](STAGE-8C.20-REPORT.md).
+Stage 8C.20 додав read-only сторінку `https://<ip>/diagnostics` у firmware, без оновлення LittleFS. [Звіт](STAGE-8C.20-REPORT.md).
 
 **Stage 8C.19 — runtime performance diagnostics.** `/api/status` отримав лічильники й фазові таймінги; C20 додає до них вбудовану сторінку. [Звіт](STAGE-8C.19-REPORT.md).
 
