@@ -12,6 +12,7 @@ ASSETS = {
     "analog.png": ROOT / "design/renders/analog-day.png",
     "modular.png": ROOT / "design/renders/modular-day.png",
     "clock.png": ROOT / "design/renders/clock-unknown.png",
+    "college-logo.png": ROOT / "design/renders/college-logo.png",
     "night.png": ROOT / "design/renders/night-unknown.png",
     "weather-day.png": ROOT / "design/weather-renders/weather-day.png",
     "alert.png": ROOT / "design/alert-renders/alert.png",

@@ -20,6 +20,7 @@ LOADER_FILES = ('platformio.ini', 'create-local-config.py', 'include/LoaderPolic
 MAIN_FILES = ('platformio.ini', 'build-candidate.sh', 'tools/prepare_littlefs.py',
               'tools/test_patch_esp8266_core.py', 'tools/patch_esp8266_core.py', 'tools/check_build.py',
               'assets/certs.ar', 'assets/certs-manifest.json', 'web/index.html',
+              'design/renders/college-logo.png',
               'design/renders/clock-unknown.png', 'design/renders/night-unknown.png',
               'design/renders/analog-day.png', 'design/renders/modular-day.png',
               'design/weather-renders/weather-day.png', 'design/alert-renders/alert.png',

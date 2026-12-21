@@ -22,7 +22,7 @@ constexpr int clockWeatherTop=153,clockWeatherBottom=214,clockWeatherBaseline=18
 constexpr int clockWeatherFreshnessBaseline=205,clockStatusTop=214,clockStatusBaseline=231;
 constexpr int homeWeatherCardX=12,homeWeatherCardY=156,homeWeatherCardWidth=216,homeWeatherCardHeight=52;
 constexpr int alertPillX=21,alertPillY=216,alertPillWidth=198,alertPillHeight=20;
-constexpr int homeCollegeMarkX=8,homeCollegeMarkY=8,homeCollegeMarkSide=22;
+constexpr int homeCollegeMarkX=8,homeCollegeMarkY=8,homeCollegeMarkSide=32;
 // Full-screen critical alert layout; the clock is deliberately secondary.
 constexpr int alertIconSize=48,alertIconTop=18,alertTitleBaseline=91,alertSubtitleBaseline=115;
 constexpr int alertFreshnessBaseline=139,alertScopeBaseline=157,alertActionBaseline=184;

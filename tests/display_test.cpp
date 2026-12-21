@@ -15,7 +15,9 @@ struct HostSurface:Surface{
 };
 void parity(HostSurface& actual,const DisplayData& data,bool night,const char* label){HostSurface ref;DisplayRenderer renderer(ref);renderer.render(data,night);check(actual.pixels==ref.pixels,label);}
 int main(int argc,char** argv){const char* dir=argc>1?argv[1]:nullptr;HostSurface s;DisplayRenderer r(s);DisplayData d;
-    r.render(d,false);check(s.full==1,"cold start draws full screen");s.save(dir,"cold.ppm");
+    r.render(d,false);check(s.full==1,"cold start draws full screen");
+    check(std::count(s.pixels.begin(),s.pixels.end(),display::collegeGold)>=150,"HomeView keeps a clearly visible college signature");
+    s.save(dir,"cold.ppm");
     s.writes=0;r.render(d,false);check(s.writes==0,"unchanged frame writes zero pixels");
     d.timeValid=true;d.hour=10;d.minute=21;d.weekday=5;d.day=28;d.month=11;d.weatherKnown=true;d.weatherFresh=true;d.temperature=5;d.icon=DisplayData::WeatherIcon::Cloud;d.alert={State::Clear,true,false,false};r.render(d,false);parity(s,d,false,"valid clock matches cold render");s.save(dir,"clock.ppm");
     s.writes=0;d.minute=22;r.render(d,false);check(s.full==1&&s.writes<57600,"minute redraw is partial");std::cout<<"MEASURE: minute pixel writes "<<s.writes<<" (includes overlapping writes)\n";parity(s,d,false,"minute redraw pixel parity");

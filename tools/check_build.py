@@ -50,6 +50,7 @@ expected_files = {
     Path("certs.ar"),
     Path("www/index.html"),
     Path("www/assets/clock.png"),
+    Path("www/assets/college-logo.png"),
     Path("www/assets/analog.png"),
     Path("www/assets/modular.png"),
     Path("www/assets/night.png"),
@@ -101,7 +102,7 @@ if flash > APP_CAPACITY or iram > IRAM_CAPACITY or dram_with_noinit > DRAM_CAPAC
 sha256 = hashlib.sha256(raw).hexdigest()
 filesystem_sha256 = hashlib.sha256(FILESYSTEM.read_bytes()).hexdigest()
 private_recovery = "#define GD_RECOVERY_PRIVATE 1" in (ROOT / "include/geekdesk/RecoveryLocal.h").read_text()
-stage = "8C.23-PRIVATE-RECOVERY" if private_recovery else "8C.23-PUBLIC-HARDWARE-GATED"
+stage = "8C.24-PRIVATE-RECOVERY" if private_recovery else "8C.24-PUBLIC-HARDWARE-GATED"
 artifact_dir = ROOT / f"artifacts/Stage-{stage}-CANDIDATE-NOT-APPROVED"
 artifact_dir.mkdir(parents=True, exist_ok=True)
 artifact = artifact_dir / "firmware.bin"

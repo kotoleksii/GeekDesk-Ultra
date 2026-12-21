@@ -412,7 +412,7 @@ private:
         const ClockReading time = runtime_.time();
         const View alert = runtime_.alertView();
         document["device"] = "GeekMagic SmallTV Ultra";
-        document["firmware"] = "Кандидат Stage 8C.23";
+        document["firmware"] = "Кандидат Stage 8C.24";
         const bool online = WiFi.status() == WL_CONNECTED;
         document["wifi"] = online;
         document["wifiDisconnectsObserved"] = wifi_.disconnects();
@@ -505,6 +505,7 @@ private:
             if (!std::strcmp(request_.path, "/")) return sendStatic(client, "/www/index.html", "text/html; charset=utf-8");
             if (!std::strcmp(request_.path, "/diagnostics")) return sendFlashText(client, 200, "text/html; charset=utf-8", diagnosticsPage);
             if (!std::strcmp(request_.path, "/assets/clock.png")) return sendStatic(client, "/www/assets/clock.png", "image/png");
+            if (!std::strcmp(request_.path, "/assets/college-logo.png")) return sendStatic(client, "/www/assets/college-logo.png", "image/png");
             if (!std::strcmp(request_.path, "/assets/analog.png")) return sendStatic(client, "/www/assets/analog.png", "image/png");
             if (!std::strcmp(request_.path, "/assets/modular.png")) return sendStatic(client, "/www/assets/modular.png", "image/png");
             if (!std::strcmp(request_.path, "/assets/night.png")) return sendStatic(client, "/www/assets/night.png", "image/png");

@@ -2,6 +2,7 @@
 #include "geekdesk/WeatherRenderer.h"
 #include <json-c/json.h>
 #include <array>
+#include <algorithm>
 #include <iostream>
 #include <fstream>
 #include <sstream>
@@ -122,6 +123,9 @@ int main(int argc,char** argv){const char* dir=argc>1&&argv[1][0]?argv[1]:nullpt
     {
         HostSurface target;ScreenRenderer brand(target);brand.render(face,sampleFace,"Запоріжжя",Screen::CollegeLogo,false,localHour);
         check(target.pixels.front()==display::collegeNavy&&std::find(target.pixels.begin(),target.pixels.end(),display::collegeGold)!=target.pixels.end(),"college identity screen uses the source palette and logo mask");
+        int minX=240,minY=240,maxX=-1,maxY=-1;
+        for(int i=0;i<240*240;++i)if(target.pixels[i]==display::collegeGold){const int x=i%240,y=i/240;minX=std::min(minX,x);minY=std::min(minY,y);maxX=std::max(maxX,x);maxY=std::max(maxY,y);}
+        check(maxX-minX+1>=168&&maxY-minY+1>=168,"college identity occupies about 72 percent of the full display");
         target.save(dir,"college-logo.ppm");target.writes=0;brand.render(face,sampleFace,"Запоріжжя",Screen::CollegeLogo,false,localHour);check(target.writes==0,"unchanged college logo page writes zero pixels");
         auto warning=face;warning.alert={State::Active,true,true,true,State::Active,ThreatLevel::Red};brand.render(warning,sampleFace,"Запоріжжя",Screen::CollegeLogo,false,localHour);
         check(target.pixels.front()==display::black&&std::find(target.pixels.begin(),target.pixels.end(),display::collegeNavy)==target.pixels.end(),"warning replaces the full-screen college logo");

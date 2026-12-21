@@ -24,6 +24,7 @@ class LittleFsStagingTests(unittest.TestCase):
             Path("certs.ar"),
             Path("www/index.html"),
             Path("www/assets/clock.png"),
+            Path("www/assets/college-logo.png"),
             Path("www/assets/analog.png"),
             Path("www/assets/modular.png"),
             Path("www/assets/night.png"),

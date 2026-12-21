@@ -1,8 +1,10 @@
-# GeekDesk Ultra — Stage 8C.23 HTTP response safety
+# GeekDesk Ultra — Stage 8C.24 HomeView and accessible diagnostics
 
-**Stage 8C.23 — shared fail-closed HTTP framing policy.** Alerts.in.ua and Open-Meteo now use one pure C++ response policy for status, Content-Length, close-delimited and chunked framing, identity encoding, body limits and Age metadata. The full native and UBSan suites pass (**555 checks each**), including 27 new policy cases. ESP8266 target build: firmware 634 544 Б (`6296f171…`), app slot 630 387/1 044 464 Б, IRAM 28 915/32 768 Б, static DRAM 45 440 Б + 56 Б `.noinit`; LittleFS readback 10/10. Gate=0; no device write. Synchronous `HTTPClient::GET()` remains a separate latency issue. [Report](STAGE-8C.23-REPORT.md).
+**Stage 8C.24 — visible college identity and accessible local screens.** The Home signature is 32 px (up from 22 px); the native full-screen college render is now available as an automatic-saver preview in LocalAdmin. Diagnostics follows system light/dark, larger text, 44 px touch target, semantic name/value pairs, high contrast and forced colors. Native and UBSan: 557/557; gallery and LittleFS staging tests: 3/3 each; both page scripts pass Node syntax checks. ESP8266 target build is blocked because `pio` and PlatformIO Core are unavailable; C24 was not built or installed. Hardware gate remains 0; `HTTPClient::GET()` remains synchronous. [Report](STAGE-8C.24-REPORT.md).
 
 ## Previous stage
+
+**Stage 8C.23 — shared fail-closed HTTP framing policy.** Alerts.in.ua and Open-Meteo now use one pure C++ response policy for status, Content-Length, close-delimited and chunked framing, identity encoding, body limits and Age metadata. The full native and UBSan suites pass (**555 checks each**), including 27 new policy cases. ESP8266 target build: firmware 634 544 Б (`6296f171…`), app slot 630 387/1 044 464 Б, IRAM 28 915/32 768 Б, static DRAM 45 440 Б + 56 Б `.noinit`; LittleFS readback 10/10. Gate=0; no device write. Synchronous `HTTPClient::GET()` remains a separate latency issue. [Report](STAGE-8C.23-REPORT.md).
 
 **Stage 8C.22 — footer-only repaint.** Зміни свіжості погоди або статусу тривоги перемальовують тільки нижню смугу погодного екрана. Повний native-набір (**528 перевірок**) та ESP8266 target build пройшли; firmware 634 128 Б, gate=0, LittleFS readback 10/10. Кандидат лишається NOT APPROVED для встановлення; фізичний екран не змінювали. [Звіт](STAGE-8C.22-REPORT.md).
 
