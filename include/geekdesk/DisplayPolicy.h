@@ -48,19 +48,20 @@ private:
 class HomeViewScreenSchedule {
 public:
     Screen update(const View& alert,uint64_t now){
+        const State observedState=alert.current?alert.state:alert.lastKnown;
         const bool changed=alert.warning&&(!warningSeen_||
-            (alert.current&&(!lastCurrent_||alert.state!=lastState_||alert.level!=lastLevel_)));
+            (alert.current&&(observedState!=lastState_||alert.level!=lastLevel_)));
         if(changed){
-            warningSeen_=true;lastCurrent_=alert.current;lastState_=alert.state;lastLevel_=alert.level;
+            warningSeen_=true;lastState_=observedState;lastLevel_=alert.level;
             initialized_=true;nextSlotAt_=now+homeViewSlotPeriodMs;nextSlot_=0;
             activeScreen_=Screen::Warning;activeUntil_=now+homeViewCardDurationMs;
             return activeScreen_;
         }
         if(!alert.warning){
-            warningSeen_=false;lastCurrent_=false;
+            warningSeen_=false;
             if(activeScreen_==Screen::Warning){activeScreen_=Screen::Clock;activeUntil_=0;}
-        }else{
-            lastCurrent_=alert.current;lastState_=alert.state;lastLevel_=alert.level;
+        }else if(alert.current){
+            lastState_=observedState;lastLevel_=alert.level;
         }
         if(!initialized_){initialized_=true;nextSlotAt_=now+homeViewFirstCardAtMs;nextSlot_=0;}
         if(now>=nextSlotAt_){
@@ -82,7 +83,7 @@ private:
     ThreatLevel lastLevel_=ThreatLevel::Unknown;
     Screen activeScreen_=Screen::Clock;
     uint8_t nextSlot_=0;
-    bool initialized_=false,warningSeen_=false,lastCurrent_=false;
+    bool initialized_=false,warningSeen_=false;
 };
 inline Presentation presentation(const View& alert, Screen preferred, bool night,
                                 uint8_t dayBrightness, uint8_t nightBrightness,
