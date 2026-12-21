@@ -1,5 +1,7 @@
 # Журнал QA
 
+**Stage 8C.22 — стабільний footer-only repaint.** Зміна свіжості погоди або статусу тривоги перемальовує тільки нижню смугу. Повний native-набір: 528 перевірок; ESP8266 target build і LittleFS readback пройшли. Firmware 634 128 Б, public gate=0; на плату не записували. [Звіт](STAGE-8C.22-REPORT.md).
+
 **Stage 8C.21 — HomeView cadence recovery.** Після короткого збою Alerts той самий підтверджений сигнал більше не перезапускає розклад карток. Головна залишається основним екраном з малою плашкою тривоги; погода, знак коледжу й повноекранне попередження мають рівні 200-секундні слоти по 10 секунд. Native runtime: 75 перевірок пройшли; ESP8266 target build і LittleFS readback пройшли. Публічний gate=0; на платі C21 ще не перевіряли. [Звіт](STAGE-8C.21-REPORT.md).
 
 **Stage 8C.20 — target build PASS; board/browser check open.** 634 176 Б firmware (`4bae6f61…`), 630 019/1 044 464 Б app slot, 28 915/32 768 Б IRAM, 45 440 Б static DRAM + 56 Б `.noinit`; LittleFS 1 024 000 Б, SHA-256 `dcd04d51…`, readback 10/10. `/diagnostics` embedded in PROGMEM; it can render counters without replacing the private LittleFS. Public build gate remains 0. Host suites not run; no Flash writes. [Report](STAGE-8C.20-REPORT.md).
