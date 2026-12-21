@@ -1,6 +1,8 @@
-# GeekDesk Ultra — Stage 8C.15 LocalAdmin response timing
+# GeekDesk Ultra — Stage 8C.16 network timing diagnostics
 
-**Stage 8C.15 — скорочення відповіді LocalAdmin.** Унаслідок Stage 8C.14 HomeView є основним екраном із рівними повноекранними слотами погоди, тривоги та логотипа коледжу. У LocalAdmin прибрано повторне очікування ACK після відповіді: `stop()` сам виконує обмежений flush. Цільова збірка пройшла; valid-CSRF POST і мережеві затримки на платі ще не перевірені. [Звіт](STAGE-8C.15-REPORT.md).
+**Stage 8C.16 — вимірювання мережевих пауз.** У serial-діагностику додано окремі тривалості зовнішнього `GET`, читання тіла, закриття TLS/HTTP та повної транзакції Alerts.in.ua й Open-Meteo. Лог не містить URL, токена чи тіла відповіді. Target build PASS: 628 704 Б firmware, 624 555/1 044 464 Б у слоті, 28 915/32 768 Б IRAM, 45 144 Б static DRAM + 56 Б `.noinit`; LittleFS readback 10/10. Нові таймінги ще не зібрані на платі. [Звіт](STAGE-8C.16-REPORT.md).
+
+HomeView залишається основним екраном; повноекранні погодна, коледжна та тривожна картки мають рівні слоти, а нова/змінена підтверджена тривога перериває розклад. У Stage 8C.15 скорочено повторне очікування ACK у LocalAdmin; успішність valid-CSRF POST усе ще потребує перевірки на платі. Усі профілі залишаються апаратно заблокованими (`GD_VERIFIED_HARDWARE=0`).
 
 
 **Stage 8C.4 — HOST CANDIDATE NOT APPROVED.** Хостовий клієнт використовує існуючу успішну збірку 8C.3, без повторної компіляції та резервування ревізії. `python3 tools/wifi_deployment_client.py rehearse --factory-zip PATH` — локальна HTTP-репетиція; `factory-check` — лише GET діагностика. Фізичний запис/активація заблоковані. Див. [звіт](STAGE-8C.4-REPORT.md).

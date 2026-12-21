@@ -186,6 +186,7 @@ private:
 };
 Response fetch(const Request& job,const char* url,bool auth){
     Response r;
+    const uint32_t transactionStarted=millis();
     tick();
     const uint32_t freeHeap=ESP.getFreeHeap();
     const uint32_t maxBlock=ESP.getMaxFreeBlockSize();
@@ -232,12 +233,15 @@ Response fetch(const Request& job,const char* url,bool auth){
         SensitiveBytes wipeAuthorizationValue(authorizationValue.begin(),authorizationValue.length()+1);
         http.addHeader(F("Authorization"),authorizationValue);
     }
+    const uint32_t requestStarted=millis();
     const int code=http.GET();
+    const uint32_t getMs=millis()-requestStarted;
     const int sslError=client.getLastSSLError();
     const bool connectionAlive=useMfln&&client.connected();
     const bool mflnNegotiated=useMfln&&client.getMFLNStatus()!=0;
     const bool mflnOk=!useMfln||(connectionAlive&&mflnNegotiated);
     serviceForeground();
+    const uint32_t bodyStarted=millis();
     r.meta.status=code>0?uint16_t(code):0;r.meta.verifiedTls=code>0&&mflnOk;r.meta.exactEndpoint=code>0;
     if(useMfln&&code>0&&!mflnOk){
         if(auth)logBoot(F("Alerts.in.ua: TLS MFLN 4096 не узгоджено; відповідь відхилено"));
@@ -291,10 +295,14 @@ Response fetch(const Request& job,const char* url,bool auth){
         r.meta.completeBody=written>0&&size_t(written)==r.size&&r.size>0&&!runtime.cancelled();
         body[r.size]=0;
     }
+    const uint32_t bodyMs=millis()-bodyStarted;
+    const uint32_t closeStarted=millis();
     http.end();client.stop();client.clearRequestTimeout();serviceForeground();
+    const uint32_t closeMs=millis()-closeStarted;
     if(r.meta.verifiedTls&&!sessionValid){sessionSavedAt=millis();sessionValid=true;}
     if(runtime.cancelled()||job.job==Job::None)r.meta.completeBody=false;
     if(auth)Serial.printf("Alerts.in.ua HTTPS: httpCode=%d sslError=%d status=%u tls=%u smallBuffer=%u mfln4096=%u complete=%u bytes=%u heap=%u maxBlock=%u\n",code,sslError,unsigned(r.meta.status),unsigned(r.meta.verifiedTls),unsigned(useSmallTlsBuffers),unsigned(mflnNegotiated),unsigned(r.meta.completeBody),unsigned(r.size),unsigned(ESP.getFreeHeap()),unsigned(ESP.getMaxFreeBlockSize()));
+    Serial.printf("%s timing: GET=%lu ms body=%lu ms close=%lu ms total=%lu ms\n",auth?"Alerts.in.ua":"Open-Meteo",static_cast<unsigned long>(getMs),static_cast<unsigned long>(bodyMs),static_cast<unsigned long>(closeMs),static_cast<unsigned long>(millis()-transactionStarted));
     return r;
 }
 void network(){

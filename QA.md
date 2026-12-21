@@ -1,5 +1,7 @@
 # Журнал QA
 
+**Stage 8C.16 — target build PASS; device timing capture open.** 628 704 Б firmware (`75825c60…`), 624 555/1 044 464 Б app slot, 28 915/32 768 Б IRAM, 45 144 Б static DRAM + 56 Б `.noinit`; LittleFS readback 10/10, SHA-256 `638309fb…`. Додано безсекретні таймінги `GET`, body, close і total для Alerts.in.ua та Open-Meteo. Нових вимірів із пристрою ще немає. Host suites не запускали; Flash не записували. [Звіт](STAGE-8C.16-REPORT.md).
+
 **Stage 8C.15 — target build PASS; device POST open.** 628 528 Б firmware (`a4e558c8…`), 624 371/1 044 464 Б app slot, 28 915/32 768 Б IRAM, 45 080 Б static DRAM + 56 Б `.noinit`; LittleFS readback 10/10. Прибрано зайвий ACK wait в LocalAdmin. POST з чинним CSRF і зовнішні блокування не перевіряли; пристрій не прошивали. [Звіт](STAGE-8C.15-REPORT.md).
 
 **Stage 8C.14 — target build PASS; render/runtime QA open.** ESP8266 build успішна: 628 560 Б firmware, 624 403/1 044 464 Б app slot, 28 915/32 768 Б IRAM, 45 080 Б static DRAM + 56 Б `.noinit`; LittleFS 1 024 000 Б, readback 10/10. Перевірка маски коледжу пройшла. Host suites і фізичний пристрій не перевіряли. Попередній hardware capture лишається доказом мережі лише для C13: Alerts max 5 304 ms, weather max 3 296 ms, draw-gap max 5 205 ms. [Звіт](STAGE-8C.14-REPORT.md).
