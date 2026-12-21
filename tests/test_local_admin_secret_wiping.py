@@ -55,6 +55,23 @@ class LocalAdminSecurityTests(unittest.TestCase):
     def test_authorization_string_value_is_wiped(self):
         self.assertIn("SensitiveBytes wipeAuthorizationValue(authorizationValue.begin(),authorizationValue.length()+1);", MAIN_SOURCE)
 
+    def test_tls_credentials_are_released_when_idle_and_after_each_request(self):
+        begin = method_source("begin")
+        handle = method_source("handle")
+        release = method_source("releaseTlsCredentials")
+        self.assertLess(begin.index("server_.begin();"), begin.rindex("releaseTlsCredentials();"))
+        self.assertIn("server_.setRSACert(nullptr, nullptr);", release)
+        self.assertIn("delete chain_; chain_ = nullptr;", release)
+        self.assertIn("delete key_; key_ = nullptr;", release)
+        self.assertLess(handle.index("!server_.hasClient()"), handle.index("loadTlsCredentials()"))
+        self.assertLess(handle.index("setServerCertificate();"), handle.index("CredentialLease credentials(*this);"))
+
+    def test_tls_credentials_lease_covers_early_returns_after_accept(self):
+        handle = method_source("handle")
+        self.assertIn("CredentialLease credentials(*this);", handle)
+        self.assertIn("BearSSL::WiFiClientSecure client = server_.accept();", handle)
+        self.assertLess(handle.index("CredentialLease credentials(*this);"), handle.index("BearSSL::WiFiClientSecure client = server_.accept();"))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

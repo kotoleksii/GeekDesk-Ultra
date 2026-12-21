@@ -1,10 +1,14 @@
-# GeekDesk Ultra — Stage 8C.33 HomeView
+# GeekDesk Ultra — Stage 8C.34 runtime fixes
+
+## Stage 8C.34 — мережеві дедлайни та пам’ять LocalAdmin
+
+Серійна діагностика C33 показала, що перша спроба Alerts.in.ua зависала понад межу мережевого циклу, а локальний TLS сертифікат і ключ лишали замало суцільної пам’яті для подальших запитів. C34 звільняє їх, коли LocalAdmin не обробляє адміністративного клієнта, і зупиняє TLS читання на загальному дедлайні запиту. Перевірки пам’яті, TLS, сертифікатів, framing і пріоритету Alerts не послаблювали.
+
+Native і UBSan: **594 перевірки кожен**; LocalAdmin lifecycle: **8/8**; host runner: **3/3**. Gate=0 target build: **637 344 Б**, SHA-256 `1c382be01fafb37e3527497076d8854705b22d79f1b5d38170e472d7ec9e6451`. На платі лишається C33: у двох коротких пасивних знімках Soft WDT не повторився, але Alerts запит ішов **10,4 с** без відповіді, а подальші запити блокував preflight пам’яті. C34 ще не встановлювали. Це кандидат на подальшу апаратну перевірку, не production. [QA](QA.md) · [звіт](STAGE-8C.34-REPORT.md) · [галерея](design/preview.html).
 
 ## Stage 8C.33 — HomeView, знак коледжу та Хвилина мовчання
 
-Головна зберігає фірмовий синій `#00235E`; дата вирівняна зі знаком коледжу, а підтверджений стан «Тривоги немає» позначається зеленим. Щодня о 09:00 за київським місцевим часом з’являється спокійна повноекранна картка мовчання. Повноекранний сигнал нової чи зміненої тривоги його перериває, поточний стан тривоги також лишається видимим унизу. Погода зберігає мінімальну ієрархію: велика піктограма й температура, короткий прогноз та незалежні рядки свіжості й тривоги.
-
-Native й UBSan: **594/594** кожен; host runner: **3/3**; ESP8266 gate=0 build: **636,880 Б**, SHA-256 `63a47ee2eb73e7ca23f60643c3b7738dddb7becf6ee38f0a362fd62c1b5317be`. C33 — source candidate, його не встановлювали. C31 на платі раніше підтвердив Alerts.in.ua UID 12 і Open-Meteo, але мав Soft WDT reset у синхронному TLS шляху. Не повторювати `/api/status`, доки watchdog не розібраний. Фізична перевірка C33, TFT CS, відновлення, LocalAdmin save і тривалий soak лишаються відкритими. [QA](QA.md) · [звіт](STAGE-8C.33-REPORT.md) · [галерея](design/preview.html).
+Головна зберігає фірмовий синій `#00235E`; дата вирівняна зі знаком коледжу, підтверджений відбій позначається зеленим, а о 09:00 за Києвом показується тиха повноекранна картка мовчання. Докладні відомості про C33 та подальший запуск плати наведено у [звіті](STAGE-8C.33-REPORT.md).
 
 **Stage 8C.29 — LocalAdmin request lifecycle.** A pending device-status request is cancelled when its tab is hidden or a newer foreground refresh starts; `/api/status` reports the C29 candidate label. With the user's separate authorization, private C29 gate=1 firmware and LittleFS were installed and verified on the device. See the [report](STAGE-8C.29-REPORT.md).
 

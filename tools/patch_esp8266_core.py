@@ -535,6 +535,24 @@ if old in s:
     s = s.replace(old, new, 1)
 elif new not in s:
     sys.exit("BLOCKED: unsupported ESP8266 post-handshake timeout code")
+
+# HTTPClient checks connected() between response reads. Stop reporting a live
+# TLS connection at the absolute request deadline so its idle-read timeout
+# cannot extend a transaction beyond the scheduler's reserved window.
+connected_start = "uint8_t WiFiClientSecureCtx::connected() {"
+connected_end = "\nint WiFiClientSecureCtx::availableForWrite"
+connected_guard = "  if (_requestDeadlineActive && int32_t(millis() - _requestDeadline) >= 0) return false;"
+connected_at = s.find(connected_start)
+connected_end_at = s.find(connected_end, connected_at + len(connected_start)) if connected_at >= 0 else -1
+if connected_at < 0 or connected_end_at < 0:
+    sys.exit("BLOCKED: unsupported ESP8266 TLS connected() implementation")
+connected_block = s[connected_at:connected_end_at]
+if connected_guard not in connected_block:
+    anchor = connected_start + "\n"
+    if anchor not in connected_block:
+        sys.exit("BLOCKED: unsupported ESP8266 TLS connected() entry")
+    connected_block = connected_block.replace(anchor, anchor + connected_guard + "\n", 1)
+    s = s[:connected_at] + connected_block + s[connected_end_at:]
 write_text_if_changed(source, s)
 
 sh = server_header.read_text()

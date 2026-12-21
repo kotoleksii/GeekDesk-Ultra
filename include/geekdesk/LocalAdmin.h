@@ -18,6 +18,16 @@
 
 namespace geekdesk {
 class LocalAdmin {
+    void releaseTlsCredentials() {
+        server_.setRSACert(nullptr, nullptr);
+        delete chain_; chain_ = nullptr;
+        delete key_; key_ = nullptr;
+    }
+    struct CredentialLease {
+        LocalAdmin& owner;
+        explicit CredentialLease(LocalAdmin& value) : owner(value) {}
+        ~CredentialLease() { owner.releaseTlsCredentials(); }
+    };
 public:
     enum class StartError : uint8_t {
         None = 0,
@@ -35,44 +45,21 @@ public:
 
     bool begin() {
         startError_ = StartError::None;
-        File certificate = LittleFS.open("/admin.crt.pem", "r");
-        File privateKey = LittleFS.open("/admin.key.pem", "r");
-        if (!certificate) { startError_ = StartError::CertificateMissing; return false; }
-        if (!privateKey) { startError_ = StartError::PrivateKeyMissing; return false; }
-        const size_t certificateSize = certificate.size();
-        const size_t privateKeySize = privateKey.size();
-        if (!certificateSize || !privateKeySize || certificateSize > 4096 || privateKeySize > 4096) {
-            certificate.close(); privateKey.close();
-            startError_ = StartError::InvalidFileSize;
-            return false;
-        }
-        chain_ = new (std::nothrow) BearSSL::X509List(certificate, certificateSize);
-        key_ = new (std::nothrow) BearSSL::PrivateKey(privateKey, privateKeySize);
-        certificate.close(); privateKey.close();
-        if (!chain_ || !chain_->getCount()) {
-            delete chain_; delete key_; chain_ = nullptr; key_ = nullptr;
-            startError_ = StartError::CertificateParse;
-            return false;
-        }
-        if (!key_ || (!key_->isRSA() && !key_->isEC())) {
-            delete chain_; delete key_; chain_ = nullptr; key_ = nullptr;
-            startError_ = StartError::PrivateKeyParse;
-            return false;
-        }
-
+        // Validate the private TLS files, then release them until a client is waiting.
+        if (!loadTlsCredentials()) return false;
         token(csrfToken_, sizeof(csrfToken_));
-        if (key_->isRSA()) server_.setRSACert(chain_, key_);
-        else server_.setECCert(chain_, BR_KEYTYPE_KEYX | BR_KEYTYPE_SIGN, key_);
+        setServerCertificate();
         server_.setBufferSizes(4096, 1024);
         server_.setSecureTimeout(maximumTransactionMs);
         if (!server_.setSSLVersion(BR_TLS12, BR_TLS12)) {
-            delete chain_; delete key_; chain_ = nullptr; key_ = nullptr;
+            releaseTlsCredentials();
             SensitiveBytes wipeCsrf(csrfToken_, sizeof(csrfToken_));
             startError_ = StartError::TlsVersion;
             return false;
         }
         if (serverSessions_.size()) server_.setCache(&serverSessions_);
         server_.begin();
+        releaseTlsCredentials();
         active_ = true;
         return true;
     }
@@ -82,9 +69,18 @@ public:
 
     void handle() {
         if (!active_ || WiFi.status() != WL_CONNECTED || ESP.getFreeHeap() < 24000 ||
-            ESP.getMaxFreeBlockSize() < 12000) return;
+            ESP.getMaxFreeBlockSize() < 12000 || !server_.hasClient()) return;
         const uint32_t transactionStarted=millis();
         transactionDeadline_ = millis() + maximumTransactionMs;
+        // Keep certificate and key allocations only for the accepted TLS transaction.
+        if (!loadTlsCredentials()) {
+            WiFiClient pending = static_cast<WiFiServer&>(server_).accept();
+            pending.stop(1);
+            Serial.printf("LocalAdmin: TLS request rejected reason=%u\n", unsigned(startError_));
+            return;
+        }
+        setServerCertificate();
+        CredentialLease credentials(*this);
         BearSSL::WiFiClientSecure client = server_.accept();
         if (!client) return;
         client.setTimeout(1000);
@@ -125,6 +121,38 @@ public:
     }
 
 private:
+    bool loadTlsCredentials() {
+        if (chain_ && key_) return true;
+        File certificate = LittleFS.open("/admin.crt.pem", "r");
+        if (!certificate) { startError_ = StartError::CertificateMissing; return false; }
+        File privateKey = LittleFS.open("/admin.key.pem", "r");
+        if (!privateKey) {
+            certificate.close(); startError_ = StartError::PrivateKeyMissing; return false;
+        }
+        const size_t certificateSize = certificate.size();
+        const size_t privateKeySize = privateKey.size();
+        if (!certificateSize || !privateKeySize || certificateSize > 4096 || privateKeySize > 4096) {
+            certificate.close(); privateKey.close();
+            startError_ = StartError::InvalidFileSize;
+            return false;
+        }
+        chain_ = new (std::nothrow) BearSSL::X509List(certificate, certificateSize);
+        key_ = new (std::nothrow) BearSSL::PrivateKey(privateKey, privateKeySize);
+        certificate.close(); privateKey.close();
+        if (!chain_ || !chain_->getCount()) {
+            releaseTlsCredentials(); startError_ = StartError::CertificateParse; return false;
+        }
+        if (!key_ || (!key_->isRSA() && !key_->isEC())) {
+            releaseTlsCredentials(); startError_ = StartError::PrivateKeyParse; return false;
+        }
+        return true;
+    }
+
+    void setServerCertificate() {
+        if (key_->isRSA()) server_.setRSACert(chain_, key_);
+        else server_.setECCert(chain_, BR_KEYTYPE_KEYX | BR_KEYTYPE_SIGN, key_);
+    }
+
     struct Request {
         char method[8]{};
         char path[96]{};
@@ -413,7 +441,7 @@ private:
         const ClockReading time = runtime_.time();
         const View alert = runtime_.alertView();
         document["device"] = "GeekMagic SmallTV Ultra";
-        document["firmware"] = "Кандидат Stage 8C.33";
+        document["firmware"] = "Кандидат Stage 8C.34";
         const bool online = WiFi.status() == WL_CONNECTED;
         document["wifi"] = online;
         document["wifiDisconnectsObserved"] = wifi_.disconnects();

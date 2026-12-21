@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create and verify a clean, non-installable Stage 8C.33 source archive."""
+"""Create and verify a clean, non-installable Stage 8C.34 source archive."""
 from __future__ import annotations
 
 import argparse
@@ -12,8 +12,8 @@ import zipfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-ARCHIVE_PREFIX = "GeekDesk-Ultra-Stage8C.33-Source-Candidate-NOT-APPROVED"
-MANIFEST_NAME = "SOURCE-SHA256SUMS-8C33.txt"
+ARCHIVE_PREFIX = "GeekDesk-Ultra-Stage8C.34-Source-Candidate-NOT-APPROVED"
+MANIFEST_NAME = "SOURCE-SHA256SUMS-8C34.txt"
 DEFAULT_ARCHIVE = f"{ARCHIVE_PREFIX}.zip"
 EXCLUDED_DIRS = {".git", ".pio", "artifacts", "__pycache__", "__MACOSX"}
 EXCLUDED_BASENAMES = {
@@ -87,10 +87,10 @@ def collect_files(archive: Path, sidecar: Path) -> list[Path]:
 
 def make_manifest(files: list[Path]) -> bytes:
     lines = [
-        "# SHA-256 manifest for the Stage 8C.33 source candidate archive.",
+        "# SHA-256 manifest for the Stage 8C.34 source candidate archive.",
         "# Hashes cover archived files except this manifest itself.",
         "# Generated .pio/artifacts, previous-stage archives and manifests, raw QA logs, OS caches and private credentials are excluded.",
-        "# From the extracted package root, verify with: shasum -a 256 -c SOURCE-SHA256SUMS-8C33.txt",
+        "# From the extracted package root, verify with: shasum -a 256 -c SOURCE-SHA256SUMS-8C34.txt",
     ]
     for path in files:
         relative = path.relative_to(ROOT).as_posix()
@@ -100,7 +100,7 @@ def make_manifest(files: list[Path]) -> bytes:
 
 def make_archive(files: list[Path], manifest: bytes, archive: Path) -> None:
     archive.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(prefix=".stage8c33-source-", suffix=".zip", dir=archive.parent, delete=False) as handle:
+    with tempfile.NamedTemporaryFile(prefix=".stage8c34-source-", suffix=".zip", dir=archive.parent, delete=False) as handle:
         temporary = Path(handle.name)
     try:
         with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as package:
@@ -178,7 +178,7 @@ def main() -> int:
     print(f"Archive: {archive.relative_to(ROOT)} ({size} bytes)")
     print(f"Archive SHA-256 sidecar: {sidecar.relative_to(ROOT)}")
     print("Excluded: .pio, artifacts, previous-stage manifests, raw QA logs, archive sidecars, OS caches and private credentials")
-    print("Status: source candidate only; public GD_VERIFIED_HARDWARE=0; device installation status is documented in STAGE-8C.33-REPORT.md")
+    print("Status: source candidate only; public GD_VERIFIED_HARDWARE=0; device installation status is documented in STAGE-8C.34-REPORT.md")
     return 0
 
 

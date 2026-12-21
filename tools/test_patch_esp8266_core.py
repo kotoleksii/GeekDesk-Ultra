@@ -53,9 +53,16 @@ with tempfile.TemporaryDirectory(prefix="geekdesk-bearssl-patch-") as temporary:
         "void setSecureTimeout(uint32_t timeout) { _secureTimeout = timeout; }",
         "void setRequestTimeout(uint32_t timeout);",
         "_requestDeadlineActive",
+        "if (_requestDeadlineActive && int32_t(millis() - _requestDeadline) >= 0) return false;",
     )
     if not all(item in header + source for item in required):
         raise SystemExit("FAIL: BearSSL timeout API or transaction-deadline checks are missing.")
+    connected_start = source.index("uint8_t WiFiClientSecureCtx::connected() {")
+    connected_end = source.index("\nint WiFiClientSecureCtx::availableForWrite", connected_start)
+    connected_body = source[connected_start:connected_end]
+    deadline_guard = "if (_requestDeadlineActive && int32_t(millis() - _requestDeadline) >= 0) return false;"
+    if connected_body.index(deadline_guard) > connected_body.index("_engineConnected()"):
+        raise SystemExit("FAIL: TLS request deadline is checked after the TLS engine state.")
     if "GeekDesk accepted-client handshake deadline" not in server_header:
         raise SystemExit("FAIL: accepted-client TLS handshake timeout is missing.")
     if "wipeString(_headers);" not in http_source or "sending request header (redacted)" not in http_source:

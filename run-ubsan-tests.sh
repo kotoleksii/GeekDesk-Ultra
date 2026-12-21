@@ -31,3 +31,4 @@ else
   $CXX -std=c++11 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=all -isystem "$JSON_C_INCLUDEDIR" -Iinclude tests/weather_test.cpp -o "$TMP/weather_test" $JSON_C_LIBS
 fi
 "$TMP/weather_test" "${1:-}"
+python3 -m unittest tests/test_local_admin_secret_wiping.py
