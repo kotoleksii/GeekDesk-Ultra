@@ -239,6 +239,7 @@ Response fetch(const Request& job,const char* url,bool auth){
         http.addHeader(F("Authorization"),authorizationValue);
     }
     const uint32_t requestStarted=millis();
+    // Core yield calls service the SDK, not loop(); drawing resumes after this call returns.
     const int code=http.GET();
     const uint32_t getMs=millis()-requestStarted;
     const int sslError=client.getLastSSLError();
