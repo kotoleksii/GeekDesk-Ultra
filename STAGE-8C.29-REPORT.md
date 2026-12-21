@@ -1,30 +1,33 @@
-# Stage 8C.29 — LocalAdmin status request lifecycle
+# Stage 8C.29 — життєвий цикл запиту LocalAdmin
 
-**Status: SOURCE CANDIDATE / TARGET BUILD PASS / NOT APPROVED FOR INSTALL.** `GD_VERIFIED_HARDWARE=0`; this stage has not been installed.
+**Статус: SOURCE CANDIDATE / TARGET BUILD PASS / ПРИВАТНИЙ LittleFS C29 ЗАПИСАНО Й ПЕРЕВІРЕНО / НЕ PRODUCTION-APPROVED.** Публічний `GD_VERIFIED_HARDWARE=0`; прошивка на платі не змінювалася. За окремим явним дозволом користувача записаний лише LittleFS за `0x300000`.
 
-## Change
+## Зміна
 
-When the LocalAdmin tab goes into the background, it now cancels any pending `/api/status` request as well as its refresh timer. Returning to the foreground starts a fresh request. Starting a newer refresh cancels the older request, and the older response cannot overwrite newer UI state. The existing 8-second client deadline and one-minute visible-tab refresh remain. Browser polling of Alerts.in.ua and Open-Meteo was not added.
+Коли вкладка LocalAdmin переходить у фон, браузер скасовує активний `/api/status` разом із таймером оновлення. Повернення у вкладку запускає свіжий запит. Нове оновлення скасовує попереднє, а його пізня відповідь не перезаписує актуальний стан. Межа очікування 8 секунд і хвилинне оновлення видимої вкладки збережені. Браузер не опитує Alerts.in.ua чи Open-Meteo.
 
-The source package and target-artifact tools now identify this release as Stage 8C.29; the previous build tool had emitted new artifacts under a Stage 8C.28 directory.
+Ідентифікатор Stage 8C.29 виправлено у засобах пакування та перевірки збірки; попередній інструмент помилково створював артефакти в каталозі Stage 8C.28.
 
-## Verification
+## Перевірка
 
-- LocalAdmin status lifecycle harness: **6 scenarios passed** (replacement, abort propagation, a deliberately late old response, stale-response suppression, hidden-page cancellation, control recovery).
-- Full native and UBSan suites: **PASS**.
-- `./build-candidate.sh`: **PASS**; Core patch idempotence and LittleFS payload readback **11/11**.
-- Firmware: **635,696 bytes**, SHA-256 `d52aed1fe05a6bb0b06e1be4aadaf3f2ca6c78560394f784a297adb8ec60dd56` (unchanged from C28).
-- OTA application slot: **631,547 / 1,044,464 bytes**; IRAM **28,915 / 32,768 bytes**; static DRAM **45,456 bytes**, `.noinit` **56 bytes**.
-- LittleFS: **1,024,000 bytes**, 11 allowlisted public files read back byte-for-byte. The full image hash depends on the build timestamp embedded by mklittlefs.
-- Full Flash recovery capture: two independent **4,194,304-byte** reads passed `tools/verify_factory_backup.py` and matched byte-for-byte. Copies are kept locally with mode 0600 inside a mode 0700 directory; the backup and derived private image are excluded from the source archive and GitHub.
-- Private C29 LittleFS installation image: prepared for the confirmed **0x300000** region and unpacked again. All **7 non-web payloads** (configuration, certificates, CA index and persisted state) match the original byte-for-byte; all **10 current public web files** match the C29 staging tree byte-for-byte. The previous device image lacked the college-logo preview asset; the candidate includes it.
+- Node harness життєвого циклу LocalAdmin: **6 сценаріїв PASS** — заміна запиту, AbortSignal, пізня відповідь старого запиту, її відкидання, скасування прихованої вкладки та відновлення керування.
+- Повні native та UBSan набори: **PASS**.
+- `./build-candidate.sh`: **PASS**; патч Core ідемпотентний, перевірка читання LittleFS-кандидата **11/11**.
+- Firmware-кандидат: **635 696 Б**, SHA-256 `d52aed1fe05a6bb0b06e1be4aadaf3f2ca6c78560394f784a297adb8ec60dd56` (ідентичний C28).
+- OTA slot: **631 547 / 1 044 464 Б**; IRAM **28 915 / 32 768 Б**; static DRAM **45 456 Б**, `.noinit` **56 Б**.
+- До запису зроблено дві незалежні повні read-only копії Flash по **4 194 304 Б**. Вони збігаються побайтно; SHA-256 обох — `f5d80a7c5335d234eafc4d4dda4d2bed0dee9f241f71a6bf06d2f8c963bc77b4`. Приватні файли залишаються локальними з правами 0600 у каталозі 0700 і не входять до source archive чи GitHub.
+- Приватний C29 LittleFS-образ розміром **1 024 000 Б** записано через esptool у `0x300000`; команда `write_flash --verify` підтвердила збіг digest. Підготовлене тіло зберегло **7/7** конфігураційних, TLS і state payloads побайтно; **10/10** публічних web-файлів збігаються з C29 staging. Попередній FS не містив попереднього перегляду знака коледжу.
+- Після запису пасивний UART підтвердив Alerts.in.ua HTTP 200, повне тіло **1 914 Б** і прикладне прийняття активного свіжого стану UID 12 (`accepted=1`, `current=1`). Рівень у цьому спостереженні залишився Unknown.
+- Open-Meteo повернув HTTP 200 і chunked identity-відповідь: **996 Б**, повне декодування та прийняття (`decoded=1`, cache accepted). TLS MFLN 4096 узгоджено.
+- Виміряна затримка `GET`: Alerts.in.ua **5,1–5,2 с**, Open-Meteo **3,3 с**; максимальна за журналом пауза малювання **5,25 с**. Це підтверджує працездатність провайдерів, але також фіксує помітне блокування інтерфейсу.
+- `/api/status` не вдалося підтвердити через раніше відому адресу: TLS перевірився за сертифікатом плати, але HTTP-відповідь не надійшла; наступні спроби завершилися timeout/reset. Оскільки актуальну IP-адресу після перезапуску UART не зафіксував, це не відрізняє застарілу адресу від несправності сервера. Успішний POST не перевірявся.
 
-## Production blockers
+## Що лишається до production
 
-- The current candidate has not been installed, so the updated cancellation behavior and LocalAdmin valid-CSRF save still need real-browser/device confirmation.
-- TFT CS and the exact physical display wiring remain unresolved.
-- Alerts/weather still use synchronous upstream HTTP work; measured device stalls have reached several seconds.
-- Recovery-image integrity is now backed by two matching full reads, but restoring the image on a test device remains unverified.
-- A sustained on-device soak remains unverified.
+- На платі встановлено C29 web-файли; прошивка лишається попередньою Stage 8C.20. Тому поведінка HomeView, ротація повноекранних карток і новий браузерний abort не пройшли повне приймання на актуальній прошивці.
+- Актуальна IP-адреса та відповідь LocalAdmin HTTPS `/api/status` не підтверджені. Збережено перевіреність TLS; маршрутизація і HTTP-відповідь лишилися непідтвердженими.
+- Синхронні мережеві транзакції блокували малювання до **5,25 с**. Вимірювання не показують безперервного UI під час запитів.
+- TFT CS і точна розводка конкретної плати не підтверджені.
+- Відновлення образу на тестовій платі, valid-CSRF збереження налаштувань, фізичне приймання екранів і тривалий soak не виконані.
 
-No firmware or LittleFS image was written to the device in this stage. C20's earlier firmware-only authorization does not cover installing the prepared C29 LittleFS image.
+Резервні копії й приватний образ не публікувалися. Повного стирання та запису firmware у цьому етапі не було. Запис LittleFS був лише за дозволом користувача і не переводить кандидат у production.
