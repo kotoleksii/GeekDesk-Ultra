@@ -1,4 +1,7 @@
-# GeekDesk Ultra — Stage 8C.21 HomeView cadence fix
+# GeekDesk Ultra — Stage 8C.22 render stability
+
+**Stage 8C.22 — стабільний footer-only repaint.** Зміна свіжості погоди або статусу тривоги перемальовує тільки нижню смугу. Повний native-набір: 528 перевірок; ESP8266 target build і LittleFS readback пройшли. Firmware 634 128 Б, public gate=0; на плату не записували. [Звіт](STAGE-8C.22-REPORT.md).
+
 
 **Stage 8C.21 — HomeView cadence recovery.** Після короткого збою Alerts той самий підтверджений сигнал більше не перезапускає розклад карток. Головна залишається основним екраном з малою плашкою тривоги; погода, знак коледжу й повноекранне попередження мають рівні 200-секундні слоти по 10 секунд. Native runtime: 75 перевірок пройшли; ESP8266 target build і LittleFS readback пройшли. Публічний gate=0; на платі C21 ще не перевіряли. [Звіт](STAGE-8C.21-REPORT.md).
 
