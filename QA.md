@@ -1,7 +1,6 @@
-Warning: truncated output (original token count: 11748)
-Total output lines: 191
-
 # Журнал QA
+
+**Stage 8C.26 — обмежені запити LocalAdmin.** Запити налаштувань і діагностики мають 8-секундний клієнтський дедлайн, `cache: no-store` та окреме повідомлення про тайм-аут. Timeout охоплює також читання JSON тіла; діагностична кнопка гарантовано повертається в активний стан. Результати синтаксичної перевірки, native/UBSan і target build наведені у [звіті](STAGE-8C.26-REPORT.md). Gate=0; фізичний пристрій не змінювався.
 
 **Stage 8C.25 — один HomeView розклад.** Прибрано мертвий 30-хвилинний таймер логотипа та дубльований планувальник нагадувань про тривогу; єдиним джерелом повноекранної ротації лишився `HomeViewScreenSchedule`. У тестах закріплено Головну до першої картки, погоду на 60–70-й секунді та логотип у наступному рівному слоті. Native й UBSan: 557/557; ізольований PlatformIO: 2/2; target build PASS, LittleFS readback 11/11. Gate=0, фізичної перевірки й запису Flash не було; `HTTPClient::GET()` лишається синхронним. [Звіт](STAGE-8C.25-REPORT.md).
 
@@ -54,7 +53,76 @@ Total output lines: 191
 
 **Stage 8B.4 — історичний SOURCE NOT APPROVED.** Weather Experience: атмосферні RGB565 градієнти, 10 оригінальних згладжених символів, спільні токени, незалежний нижній блок статусів. Native/UBSan PASS (43 display, 54 weather), Python 49+84, Web 30/30. Target BLOCKED_TOOLCHAIN. Build-only `python3 tools/build_weather_experience.py` з наявною Release Authority. [Галерея](design/preview.html), [звіт](STAGE-8B.4-REPORT.md).
 
-**Stage 8B.3 — історичний SOURCE NOT APPROVED.** Clock Experience: Inter Display SemiBold 78 px, центрован…3748 tokens truncated…n 28/28, HTTP/offline DOM 22/22. Target build BLOCKED (PlatformIO відсутній). Див. STAGE-8A-REPORT.md і QA-*-stage8A-2026-12-02.log.
+**Stage 8B.3 — історичний SOURCE NOT APPROVED.** Clock Experience: Inter Display SemiBold 78 px, центровані стабільні комірки, Inter Medium 26 px, окремі зони статусів, частковий рендеринг. Native/UBSan PASS (43 display, 49 weather), Python 49+84, Web 30/30. Target BLOCKED_TOOLCHAIN. Build-only `python3 tools/build_clock_experience.py` з наявною Release Authority. [Галерея](design/preview.html), [звіт](STAGE-8B.3-REPORT.md).
+
+**Stage 8B.2 — історичний SOURCE NOT APPROVED.** Окремий `ThreatLevel`, незалежний від scope; реальний UkraineAlarm v3 contract рівнів не підтверджено, runtime класифікація заблокована. Жовтий/червоний/невідомий — окремі нативні кадри, власні згладжені символи, системна iOS/macOS ієрархія, час у footer, дія в пріоритеті. Host Native/UBSan PASS, Python 49+84, Web 30/30; target BLOCKED_TOOLCHAIN. Build-only `python3 tools/build_alert_design.py` з наявною Release Authority; без Flash write/OTA. [Галерея](design/preview.html), [звіт](STAGE-8B.2-REPORT.md).
+
+**Stage 8B.1 — історичний SOURCE NOT APPROVED.** Автономний аудит дисплея: спільні RGB565 токени, компонування температури за метриками, центрований короткий прогноз, контраст статусу й тривоги, 23 нативні кадри та узгоджене вебпрев’ю. Native/UBSan PASS (31 display, 49 weather у кожному); Python 49+84, Web 22/22. Target BLOCKED_TOOLCHAIN. `python3 tools/build_display_audit.py` — build-only, наявна Release Authority, очікуваний `QUALIFICATION_BUILD_PASS`. [Галерея](design/preview.html), [звіт](STAGE-8B.1-REPORT.md). Stage 8B дозволено лише offline; фізичний запис і апаратний запуск залишаються заблокованими.
+
+**Stage 8A.W5.4 — історичний SOURCE NOT APPROVED (Mac build QUALIFICATION_BUILD_PASS, rev 4).** Уніфіковано кандидатні режими DOUT / 4 MiB / 40 MHz; додано строгий offline parser двох E9-образів Arduino Core 3.1.2, CRC, XOR, padding, меж сегментів та порівняння eboot секторів усіх трьох бінарників. `python3 tools/build_wifi_qualification.py` — build-only із наявною Release Authority. `QUALIFICATION_BUILD_PASS` означає лише валідність кандидатних файлів. Host 8 нових Python тестів, tools 84/84, main 49/49, Native/UBSan main, Loader і Recovery PASS; target BLOCKED_TOOLCHAIN. W5.3 Mac build PASS із header mismatch — історичний. Фізичний запис, HTTP writer та eboot activation заблоковано. Див. [звіт W5.4](STAGE-8A.W5.4-REPORT.md).
+
+**Stage 8A.W5.3 — історичний SOURCE NOT APPROVED (Mac build PASS; header mismatch).** Installer Core: секторний staging обох pin-образів, readback SHA-256, FF-padding, копіювання LittleFS та підготовка лише пропозиції commit. ESP8266 SDK adapter compile-only, write gate 0, HTTP write routes/RTC activation відсутні. Build-only `python3 tools/build_wifi_installation.py` використовує наявну Release Authority, додає `wireless_installer` з порівнянням заголовків та кандидатною розміткою. Host 170/170 Native і UBSan, Python tools 76/76, main 49/49; target BLOCKED_TOOLCHAIN. W5.2 Mac build PASS — історичний. Див. [звіт W5.3](STAGE-8A.W5.3-REPORT.md).
+
+**Stage 8A.W5.2 — історичний SOURCE NOT APPROVED (Mac build PASS).** Постійна локальна RSA-2048 release authority, явна одноразова ініціалізація, стабільний публічний ключ, ексклюзивне блокування збірки та монотонне резервування ревізій до компіляції. Підпис GDO1 role 2 і paired manifest одним ключем; firmware вбудовує власну ревізію як мінімум, рівні й старі образи відхиляються. OTA залишається dry-run, hardware gate 0. Target BLOCKED_TOOLCHAIN; W5.1 Mac build PASS — історичний. Перша збірка `python3 tools/build_wifi_release.py --init-authority`, наступні без прапорця. Див. [звіт W5.2](STAGE-8A.W5.2-REPORT.md). Нижче історичні записи.
+
+
+**Stage 8A.W5.1 — історичний SOURCE NOT APPROVED (Mac build PASS).** Приватний Unified-профіль поєднує штатний код та Recovery. Спільний RTC Boot Health; вибір режиму до GPIO; за дозволеної апаратури — preflight конфігурації та 20 с на STA/IP, fallback до Recovery до запуску дисплея та HTTPS. Hardware gate 0, поточний Unified-кандидат може лише Recovery (за сумісного Flash); OTA GDO1 role 2 — dry-run. Loader pin-ить Unified, а public normal build лишається контрольним. Host QA: Unified 84/84, Recovery/Boot Health 221/221, OTA 972/972 для кожної ролі (всі у Native й UBSan); Python 49+54. Target BLOCKED_TOOLCHAIN. W4.4 Mac build PASS — історичний. Команда `python3 tools/build_wifi_unified.py`, очікуваний `UNIFIED_BUILD_PASS`. Див. [звіт W5.1](STAGE-8A.W5.1-REPORT.md). Нижче історичні записи.
+
+
+**Stage 8A.W4.4 — історичний SOURCE NOT APPROVED (Mac build PASS).** GDO1: RSA-2048/SHA-256 перевірка підписаного маніфесту та потокове приймання Recovery-образу через приватний AP, без запису. Тестова authority генерується локально; фіксований floor ревізії не є durable anti-rollback. Host Native/UBSan 969/969 кожен; target BLOCKED_TOOLCHAIN, Core patch BLOCKED. W4.3 Mac build PASS за звітом користувача, історичний. Команда `python3 tools/build_wifi_ota.py`, очікуваний `OTA_VERIFY_BUILD_PASS`. Див. [звіт W4.4](STAGE-8A.W4.4-REPORT.md). Нижче історичні записи.
+
+**Stage 8A.W4.3 — поточний SOURCE NOT APPROVED.** Двослотовий журнал Wi-Fi GDW1, CRC-32, ревізія/CAS, перевірка readback, одноразова пропозиція після STA trial (60 с для підтвердження); запис перевірено тільки з mock backend. Target LittleFS adapter read-only, штатний профіль читає журнал після hardware gate, legacy `/local.json` для Wi-Fi лише за порожнього журналу. Recovery залишається RAM-only. Два окремі target build profiles: `normal_application` (public hardware-gated) та `application` (recovery-only, саме його pin-ить Loader). W4.2 Mac build PASS — історичний (Recovery 370256 Б, Loader 282928 Б); W4.3 target BLOCKED_TOOLCHAIN. `python3 tools/build_wifi_recovery.py`, очікуваний `PROVISIONING_BUILD_PASS`. Flash write/OTA/installation BLOCKED. Див. [звіт W4.3](STAGE-8A.W4.3-REPORT.md). Нижче — історичні записи.
+
+**Stage 8A.W4.2 — історичний SOURCE NOT APPROVED (Mac build PASS за наступним звітом користувача).** Приватний Recovery Boot Health з RTC RAM, 30 с спостереження AP, 3 непідтверджені завантаження → Safe Mode (лише status). Нормальний профіль hardware-gated. W4.1 Mac build PASS (application 573664 Б, Loader 282928 Б) — історичні дані; W4.2 target BLOCKED_TOOLCHAIN. Компіляція: `python3 tools/build_wifi_recovery.py`, очікуваний `BOOT_HEALTH_BUILD_PASS`. Запис Flash/OTA заблоковано. Див. [звіт W4.2](STAGE-8A.W4.2-REPORT.md). Нижче — історичні записи.
+
+**Stage 8A.W4.1 — історичний SOURCE NOT APPROVED.** Приватний Recovery Core до GPIO/LittleFS, AP та авторизований RAM-only Wi-Fi trial; нормальний профіль hardware-gated. W3.4 Mac build PASS (Loader 282928 Б). W4.1 target BLOCKED_TOOLCHAIN; запис Flash/OTA не реалізовано. Команда: `python3 tools/build_wifi_recovery.py`. Див. [звіт W4.1](STAGE-8A.W4.1-REPORT.md). Нижче історичні записи.
+
+
+**Stage 8A.W3.4 — історичний SOURCE NOT APPROVED.** Парний manifest v2, LittleFS dry-run admission, candidate staging layout, host-only sector-copy simulation. W3.3 Mac build PASS (282448 Б Loader); W3.4 target BLOCKED_TOOLCHAIN. Flash write, activation та реальне wireless deployment заблоковані. Main W1 незмінний, hardware gate 0. Див. [звіт W3.4](STAGE-8A.W3.4-REPORT.md). Нижче історичні записи.
+
+
+**Stage 8A.W3.3 — актуальний source candidate, NOT APPROVED.** RAM-only image admission; локальний RSA-підпис маніфесту та pin SHA-256, без запису Flash. Main W1 незмінний. 77 нових Native/UBSan checks кожний, 13 нових Python tests. Цільова компіляція W3.3 BLOCKED_TOOLCHAIN; потрібна збірка на Mac через `python3 tools/build_wifi_admission.py`. Див. [звіт](STAGE-8A.W3.3-REPORT.md). Нижче — історичні записи.
+
+
+**Stage 8A.W3.2 — історичний source candidate, NOT APPROVED.** Build-only wrapper підготовлено, 12 нових host-тестів пройдено; target build BLOCKED_TOOLCHAIN. Main W1 та Loader W3.1 runtime незмінні. Див. [звіт](STAGE-8A.W3.2-REPORT.md). Нижче — історичні записи.
+
+
+**Stage 8A.W3.1: окремий діагностичний ESP8266 Loader у `migration-loader/`, приватний AP і read-only status; запис/OTA не реалізовано. SOURCE NOT APPROVED; main W1 / hardware gate 0. Див. [звіт](STAGE-8A.W3.1-REPORT.md).**
+
+
+**Поточний пакет — Stage 8A.W3 Migration Preflight, SOURCE NOT APPROVED (2026-12-04).** Основна прошивка без змін, версія W1. Модель SmallTV-Ultra і версія Ultra-V9.0.50 підтверджені наданою відповіддю /v.json. Offline preflight реалізовано; Python 49/49. Loader, OTA, перенесення LittleFS і відновлення не реалізовані. Див. [STAGE-8A.W3-PREFLIGHT-REPORT.md](STAGE-8A.W3-PREFLIGHT-REPORT.md).
+
+
+**Поточний source candidate — Stage 8A.W1 Wi-Fi-first, NOT APPROVED (2026-12-04).** Див. [STAGE-8A.W1-REPORT.md](STAGE-8A.W1-REPORT.md). Native/UBSan 449 кожний, Python 39; ESP8266 build заблоковано через відсутність PlatformIO. OTA не реалізовано, hardware gate 0. Нижче — історичні записи попередніх етапів.
+
+
+**Актуальний етап — Stage 8A.2 Hardware Discovery, BLOCKED: цей macOS host не бачить USB-пристрій чи USB-UART порт. Firmware Stage 8A.1 залишається NOT APPROVED. Див. STAGE-8A.2-HARDWARE-DISCOVERY-REPORT.md.
+
+
+**Історичний етап — Stage 7C (Reliability & Safety), source candidate, НЕ схвалено для встановлення.** Нативні перевірки пройшли, але цільова компіляція заблокована через відсутність PlatformIO. Попередні показники пам’яті, хеші та звіти Stage 7B нижче є історичними, не результатами Stage 7C. Бінарники Stage 7B навмисно вилучено з нового пакета; вони залишаються в оригінальному архіві. Див. [STAGE-7C-REPORT.md](STAGE-7C-REPORT.md).
+
+Дата актуального прогону: 2026-11-29. Усі артефакти Stage 7B — кандидати, не схвалені для встановлення. Цільова компіляція пройшла на PlatformIO профілі ESP-12E / 4M1M; фізична плата не перевірена.
+
+## Stage 8A.2 — Hardware Discovery (2026-12-02)
+
+- USB inventory: лише дві вбудовані USB-шини; IOUSBHostDevice і USB serial port відсутні. VID/PID не отримано. Порт не відкривався, команди пристрою не надсилалися.
+- Повторна перевірка 2026-12-04 перед Windows handoff: результат той самий; зовнішній USB пристрій і USB-UART порт не з’явилися.
+- Повторний inventory о 15:05 EET: результат без змін; зовнішній USB device та USB-UART вузли відсутні.
+- Локальний esptool.py v3.0 / pyserial 3.5: version та довідка пройшли; chip_id/flash_id/read_flash до пристрою не запускалися.
+- Factory-backup verifier offline tests: 7/7 PASS. Реального backup немає; фізичний Flash size невідомий, відновлення не тестувалося.
+- Журнали: QA-usb-stage8A2-2026-12-02.log, QA-esptool-stage8A2-2026-12-02.log, QA-backup-verifier-stage8A2-2026-12-02.log.
+
+## Stage 8A.1 — 2026-12-02
+
+- Native C++11 434/434 і UBSan 434/434; Python 39/39; HTTP/offline Chromium DOM 22/22; patch regression PASS.
+- Цільову ESP8266-компіляцію виконано двічі, з локальним clean між збірками. Firmware SHA збігається; LittleFS пройшов byte-for-byte readback для всіх 6 файлів.
+- Firmware: 568,240 Б, SHA-256 ec7c2d947fd475e5a6d373d2605129e34d524e4f48fbbbf1d7cdf21509037f95. IRAM 28,915/32,768 Б; статична DRAM 43,384 Б плюс .noinit 56 Б; LittleFS 1,024,000 Б.
+- Фізичний пристрій, Flash, GPIO, browser TLS, живий DNS/TLS і watchdog не перевірялися. Candidate NOT APPROVED; GD_VERIFIED_HARDWARE=0.
+- Подробиці й журнали: STAGE-8A.1-REPORT.md та QA-*-stage8A1-2026-12-02.log.
+
+## Stage 8A — базова перевірка 2026-12-02 (історично)
+
+- Native/UBSan: 434 перевірки в кожному режимі, PASS. Python 28/28, HTTP/offline DOM 22/22. Target build BLOCKED (PlatformIO відсутній). Див. STAGE-8A-REPORT.md і QA-*-stage8A-2026-12-02.log.
 
 ## Stage 7C — 2026-12-02
 

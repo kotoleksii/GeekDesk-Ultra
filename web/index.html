@@ -27,12 +27,20 @@ const $=id=>document.getElementById(id);
 let csrf='',saved=null,rev=0,screen='clock',busy=false,statusGeneration=0,lastWarning=false;
 const fields=['city','latitude','longitude','territory','dayBrightness','nightBrightness','nightEnabled','nightStart','nightEnd','rotate','rotationSeconds','face','nightFace','rotationSet'];
 const paths={analog:'/assets/analog.png',modular:'/assets/modular.png',clock:'/assets/clock.png',weather:'/assets/weather-day.png',college:'/assets/college-logo.png',night:'/assets/night.png',alert:'/assets/alert.png',yellow:'/assets/alert-yellow.png',red:'/assets/alert-red.png'};
+const requestTimeoutMs=8000;
 const timeString=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const minutes=t=>{const a=t.split(':').map(Number);return a[0]*60+a[1]};
 async function api(path,method='GET',body){
-  const res=await fetch('/api/'+path,{method,headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},credentials:'same-origin',...(body===undefined?{}:{body:JSON.stringify(body)})});
-  let data;try{data=await res.json()}catch{throw new Error('Пристрій не повернув коректну відповідь.')}
-  if(!res.ok)throw new Error(data.error||'Помилка запиту');return data;
+  const controller=new AbortController();const timer=window.setTimeout(()=>controller.abort(),requestTimeoutMs);
+  try{
+    const res=await fetch('/api/'+path,{method,headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},credentials:'same-origin',cache:'no-store',signal:controller.signal,...(body===undefined?{}:{body:JSON.stringify(body)})});
+    let data;try{data=await res.json()}catch{throw new Error('Пристрій не повернув коректну відповідь.')}
+    if(!res.ok)throw new Error(data.error||'Помилка запиту');return data;
+  }catch(error){
+    if(error&&error.name==='AbortError')throw new Error(method==='POST'?'Час очікування минув. Зміни могли зберегтися; перевірте стан перед повтором.':'Пристрій не відповів за 8 с. Перевірте підключення й спробуйте ще раз.');
+    if(error instanceof TypeError)throw new Error('Не вдалося з’єднатися з пристроєм. Перевірте підключення.');
+    throw error;
+  }finally{window.clearTimeout(timer)}
 }
 function show(data){saved=data.settings;rev=data.revision;csrf=data.csrf||csrf;fill(saved);$('revision').textContent=rev;$('loading').hidden=true;$('app').hidden=false;refreshStatus()}
 function alertStatusText(a){return a.fresh?(a.state==='clear'&&!a.warning?'Відбій підтверджено':a.warning?((a.retained?'Тривога · стан уточнюється':a.level==='red'?'Червоний рівень':a.level==='yellow'?'Жовтий рівень':a.state==='preliminary'?'Попередня загроза':'Тривога · рівень невідомий')+(a.state==='partial'&&!a.retained?' · окремі райони / громади':'')):'Стан невідомий'):a.warning?'Тривога · дані неактуальні':'Стан невідомий'}
