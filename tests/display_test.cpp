@@ -20,10 +20,17 @@ struct HostSurface:Surface{
 void parity(HostSurface& actual,const DisplayData& data,bool night,const char* label){HostSurface ref;DisplayRenderer renderer(ref);renderer.render(data,night);check(actual.pixels==ref.pixels,label);}
 int main(int argc,char** argv){const char* dir=argc>1?argv[1]:nullptr;HostSurface s;DisplayRenderer r(s);DisplayData d;
     r.render(d,false);check(s.full==1,"cold start draws full screen");check(s.pixels.front()==display::collegeNavy,"HomeView uses the exact college navy canvas");
-    check(std::count(s.pixels.begin(),s.pixels.end(),display::collegeGold)>=150,"HomeView keeps a clearly visible college signature");
+    check(s.pixels[158*240+40]==display::collegeNavy,"HomeView weather symbol has no surrounding card");
+    check(std::count(s.pixels.begin(),s.pixels.end(),display::collegeGold)>=80,"HomeView keeps a clearly visible college signature");
     s.save(dir,"cold.ppm");
     s.writes=0;r.render(d,false);check(s.writes==0,"unchanged frame writes zero pixels");
     d.timeValid=true;d.hour=10;d.minute=21;d.weekday=5;d.day=28;d.month=11;d.weatherKnown=true;d.weatherFresh=true;d.temperature=5;d.icon=DisplayData::WeatherIcon::Cloud;d.alert={State::Clear,true,false,false};r.render(d,false);parity(s,d,false,"valid clock matches cold render");s.save(dir,"clock.ppm");
+    int markTop=240,markBottom=-1,dateTop=240,dateBottom=-1;
+    for(int y=0;y<display::clockDateBottom;++y)for(int x=0;x<240;++x)if(s.pixels[y*240+x]!=display::collegeNavy){
+        if(x<40){markTop=std::min(markTop,y);markBottom=std::max(markBottom,y);}
+        else{dateTop=std::min(dateTop,y);dateBottom=std::max(dateBottom,y);}
+    }
+    check(markBottom>=markTop&&dateBottom>=dateTop&&std::abs((markTop+markBottom)-(dateTop+dateBottom))<=10,"HomeView date and college mark align on one visual header line");
     s.writes=0;d.minute=22;r.render(d,false);check(s.full==1&&s.writes<57600,"minute redraw is partial");std::cout<<"MEASURE: minute pixel writes "<<s.writes<<" (includes overlapping writes)\n";parity(s,d,false,"minute redraw pixel parity");
     d.day=29;d.weekday=6;r.render(d,false);parity(s,d,false,"date change pixel parity");
     d.hour=24;r.render(d,false);parity(s,d,false,"invalid hour pixel parity");d.hour=10;r.render(d,false);
@@ -34,15 +41,15 @@ int main(int argc,char** argv){const char* dir=argc>1?argv[1]:nullptr;HostSurfac
     for(int temp=-100;temp<=100;++temp){
         d.temperature=static_cast<int16_t>(temp);d.icon=DisplayData::WeatherIcon::Rain;r.render(d,false);
         int iconRight=-1,textLeft=240;for(int y=display::clockWeatherTop;y<display::clockWeatherFreshnessBaseline-13;++y)for(int x=0;x<240;++x){
-            const auto c=s.pixels[y*240+x];if(c==display::cloud||c==display::rain)iconRight=x>iconRight?x:iconRight;
+            const auto c=s.pixels[y*240+x];if(c==display::rain)iconRight=x>iconRight?x:iconRight;
             if(c==display::foreground)textLeft=x<textLeft?x:textLeft;
         }
-        if(iconRight<0||textLeft==240||textLeft-iconRight<3){std::cerr<<"Temperature layout: "<<temp<<'\n';return 1;}
+        if(iconRight<0||textLeft==240||textLeft-iconRight<3){std::cerr<<"Temperature layout: "<<temp<<" iconRight="<<iconRight<<" textLeft="<<textLeft<<'\n';return 1;}
     }
     check(true,"all 201 temperatures separate icon and text");
     d.temperature=-100;r.render(d,false);s.save(dir,"clock-extreme.ppm");parity(s,d,false,"extreme temperature after sequential updates");
     d.icon=DisplayData::WeatherIcon::Unknown;r.render(d,false);parity(s,d,false,"unknown weather icon removes previous icon");
-    d.temperature=2;d.icon=DisplayData::WeatherIcon::Cloud;d.hour=23;d.minute=8;r.render(d,true);check(s.full==2,"night transition repaints");check(s.pixels.front()==display::collegeNavy,"night HomeView keeps the exact college brand canvas");check(contrast(display::nightForeground,display::collegeNavy)>=7.0,"night primary text reaches 7:1 contrast on brand navy");check(contrast(display::nightMuted,display::collegeNavy)>=4.5,"night secondary text reaches 4.5:1 contrast on brand navy");check(contrast(display::collegeNightGold,display::collegeNavy)>=3.0,"night college mark reaches 3:1 contrast on brand navy");parity(s,d,true,"night pixel parity");s.save(dir,"night.ppm");
+    d.temperature=2;d.icon=DisplayData::WeatherIcon::Cloud;d.hour=23;d.minute=8;r.render(d,true);check(s.full==2,"night transition repaints");check(s.pixels.front()==display::collegeNavy,"night HomeView keeps the exact college brand canvas");check(s.pixels[158*240+40]==display::collegeNavy,"night weather symbol has no surrounding card");check(contrast(display::nightForeground,display::collegeNavy)>=7.0,"night primary text reaches 7:1 contrast on brand navy");check(contrast(display::nightMuted,display::collegeNavy)>=4.5,"night secondary text reaches 4.5:1 contrast on brand navy");check(contrast(display::collegeNightGold,display::collegeNavy)>=3.0,"night college mark reaches 3:1 contrast on brand navy");parity(s,d,true,"night pixel parity");s.save(dir,"night.ppm");
     d.alert={State::Active,true,true,true};r.render(d,true);check(s.full==3,"alert interrupts night");check(s.pixels.front()==display::black,"full-screen warning keeps its black canvas");parity(s,d,true,"alert pixel parity");s.save(dir,"alert.ppm");
     d.alert={State::Unknown,false,true,true};r.render(d,true);parity(s,d,true,"stale active retains warning");s.save(dir,"alert-stale.ppm");
     d.alert={State::Partial,true,true,true};r.render(d,false);parity(s,d,false,"partial cannot replace active warning");
@@ -64,11 +71,13 @@ int main(int argc,char** argv){const char* dir=argc>1?argv[1]:nullptr;HostSurfac
     d.alert={State::Unknown,false,true,true,State::Active,ThreatLevel::Yellow};r.render(d,true);parity(s,d,true,"stale yellow parity");s.save(dir,"alert-yellow-stale.ppm");
     d.alert={State::Unknown,false,true,true,State::Active,ThreatLevel::Red};r.render(d,true);parity(s,d,true,"stale red parity");s.save(dir,"alert-red-stale.ppm");
     d.alert={State::Clear,true,false,false};r.render(d,false);parity(s,d,false,"clear restores clock");
+    check(std::count(s.pixels.begin()+display::homeStatusDividerX*240,s.pixels.begin()+240*240,display::safeGreen)>=20,"confirmed no-alert state uses a readable green check and label");
     d.alert={State::Unknown,false,false,false};r.render(d,false);parity(s,d,false,"unknown distinct from clear");s.save(dir,"unknown.ppm");
     d.hour=10;d.minute=21;d.weekday=5;d.day=28;d.month=11;d.weatherKnown=true;d.weatherFresh=true;d.temperature=5;d.icon=DisplayData::WeatherIcon::Cloud;
     r.render(d,false);parity(s,d,false,"unknown clock preview pixel parity");s.save(dir,"clock-unknown.ppm");
     r.render(d,true);parity(s,d,true,"unknown night preview pixel parity");s.save(dir,"night-unknown.ppm");
     r.invalidate();r.render(d,false);parity(s,d,false,"invalidate restores full frame");
+    {HostSurface home;DisplayRenderer homeRenderer(home);DisplayData active;active.timeValid=true;active.hour=12;active.minute=34;active.weatherKnown=true;active.weatherFresh=true;active.temperature=7;active.icon=DisplayData::WeatherIcon::Cloud;active.alert={State::Active,true,true,true,State::Active,ThreatLevel::Red};homeRenderer.render(active,false,false);unsigned iconPixels=0,labelPixels=0;for(int y=display::homeAlertIconCenterY-12;y<display::homeAlertIconCenterY+12;++y)for(int x=display::homeAlertIconCenterX-12;x<display::homeAlertIconCenterX+12;++x)iconPixels+=home.pixels[y*240+x]==display::critical;for(int y=display::homeAlertTitleBaseline-12;y<display::homeAlertSubtitleBaseline+1;++y)for(int x=display::homeAlertTextCenterX-display::homeAlertTextWidth/2;x<display::homeAlertTextCenterX+display::homeAlertTextWidth/2;++x)labelPixels+=home.pixels[y*240+x]==display::critical;check(iconPixels>=20,"HomeView active warning uses a red warning icon");check(labelPixels>=20,"HomeView warning label uses the matching alert color");check(std::find(home.pixels.begin(),home.pixels.end(),display::alertPill)==home.pixels.end(),"HomeView warning status has no surrounding capsule");home.save(dir,"home-warning.ppm");}
     d.timeValid=false;d.alert={State::Active,true,true,true};r.render(d,true);parity(s,d,true,"invalid time with warning remains safe");s.save(dir,"alert-no-time.ppm");
     // Exercise every minute including the midnight rollover and verify incremental parity.
     {

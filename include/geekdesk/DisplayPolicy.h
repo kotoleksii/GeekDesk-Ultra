@@ -2,7 +2,7 @@
 #include "AlertState.h"
 #include "SettingsCore.h"
 namespace geekdesk {
-enum class Screen : uint8_t { Clock, Weather, Warning, Analog, Modular, CollegeLogo };
+enum class Screen : uint8_t { Clock, Weather, Warning, Analog, Modular, CollegeLogo, Silence };
 inline Screen faceScreen(Face f){switch(f){case Face::Weather:return Screen::Weather;case Face::Analog:return Screen::Analog;case Face::Modular:return Screen::Modular;default:return Screen::Clock;}}
 constexpr uint64_t homeViewFirstCardAtMs=60000ULL;
 constexpr uint64_t homeViewCardDurationMs=10000ULL;
@@ -14,12 +14,12 @@ inline Screen preferredFaceScreen(const Settings& s,bool night,uint64_t now){
     const uint8_t count=s.rotationSet==1?4:2;
     return faceScreen(static_cast<Face>((now/(uint64_t(s.rotationSeconds)*1000))%count));
 }
-inline Screen normalScreen(Screen s){return s==Screen::Weather||s==Screen::Analog||s==Screen::Modular||s==Screen::CollegeLogo?s:Screen::Clock;}
+inline Screen normalScreen(Screen s){return s==Screen::Weather||s==Screen::Analog||s==Screen::Modular||s==Screen::CollegeLogo||s==Screen::Silence?s:Screen::Clock;}
 struct Presentation { Screen screen; uint8_t brightness; bool nightTint; bool allowAlertOverride; };
 // Full-screen cards use equal slots; Home is the default between them.
 class HomeViewScreenSchedule {
 public:
-    Screen update(const View& alert,uint64_t now){
+    Screen update(const View& alert,uint64_t now,bool minuteOfSilence=false){
         const State observedState=alert.current?alert.state:alert.lastKnown;
         const bool changed=alert.warning&&(!warningSeen_||
             (alert.current&&(observedState!=lastState_||alert.level!=lastLevel_)));
@@ -47,6 +47,9 @@ public:
             nextSlot_=uint8_t((nextSlot_+1)%count);
             activeScreen_=target;activeUntil_=now+homeViewCardDurationMs;
         }
+        // A scheduled full warning interrupts the observance; the silence card resumes after it.
+        if(activeScreen_==Screen::Warning&&now<activeUntil_)return activeScreen_;
+        if(minuteOfSilence)return Screen::Silence;
         return now<activeUntil_?activeScreen_:Screen::Clock;
     }
 private:
@@ -66,10 +69,13 @@ inline Presentation presentation(const View& alert, Screen preferred, bool night
     }
     if(alert.warning){
         const uint8_t requested=night?nightBrightness:dayBrightness;
+        if(scheduled==Screen::Silence)
+            return {Screen::Silence,static_cast<uint8_t>(requested<35?35:requested),night,true};
         if(scheduled==Screen::Weather||scheduled==Screen::CollegeLogo)
             return {scheduled,static_cast<uint8_t>(requested<35?35:requested),night,true};
         return {Screen::Clock,static_cast<uint8_t>(requested<warningHomeBrightnessFloor?warningHomeBrightnessFloor:requested),night,false};
     }
+    if(scheduled==Screen::Silence)return {Screen::Silence,night?nightBrightness:dayBrightness,night,false};
     if(scheduled==Screen::Weather||scheduled==Screen::CollegeLogo)
         return {scheduled,night?nightBrightness:dayBrightness,night,false};
     return {normalScreen(preferred),

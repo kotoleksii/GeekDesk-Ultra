@@ -11,7 +11,7 @@ DESIGN = ROOT / 'design'
 RENDERS = DESIGN / 'renders'
 GROUPS = {
     'faces': ['analog-day','analog-night','analog-unknown','analog-night-unknown','modular-day','modular-night','modular-extreme','modular-unknown','modular-night-extreme','modular-night-unknown'],
-    'display': ['clock-day-new','clock-night-new','clock-zero','clock-unknown','night-unknown','clock-extreme','cold','stale-weather','clock-double-stale','clock-partly-night','college-logo'],
+    'display': ['clock-day-new','clock-night-new','home-warning','silence-day','silence-warning','clock-zero','clock-unknown','night-unknown','clock-extreme','cold','stale-weather','clock-double-stale','clock-partly-night','college-logo'],
     'alert': ['alert-yellow','alert-red','alert','alert-yellow-stale','alert-red-stale','alert-stale','alert-partial','alert-partial-stale','alert-preliminary','long-territory','alert-no-time'],
     'weather': ['weather-day','weather-night','weather-stale','weather-empty','weather-extreme','weather-one-hour','weather-rain','weather-after-dark','weather-snow','weather-clear','weather-partly-night','weather-alert'],
 }

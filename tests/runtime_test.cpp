@@ -96,6 +96,14 @@ int main(){
     check(calm.update(clearAlert,0)==Screen::Clock&&calm.update(clearAlert,59999)==Screen::Clock,"Home remains the default before the first card");
     check(calm.update(clearAlert,60000)==Screen::Weather&&calm.update(clearAlert,69999)==Screen::Weather&&calm.update(clearAlert,70000)==Screen::Clock,"weather card has a ten-second window");
     check(calm.update(clearAlert,260000)==Screen::CollegeLogo&&calm.update(clearAlert,269999)==Screen::CollegeLogo&&calm.update(clearAlert,270000)==Screen::Clock,"college logo alternates in the next equal slot");
+    HomeViewScreenSchedule memorial;
+    check(memorial.update(clearAlert,0)==Screen::Clock&&memorial.update(clearAlert,60000,true)==Screen::Silence&&memorial.update(clearAlert,119999,true)==Screen::Silence,"minute of silence takes the full screen during local 09:00 minute");
+    check(memorial.update(clearAlert,120000,false)==Screen::Clock,"minute of silence ends when local minute changes");
+    HomeViewScreenSchedule interruptedMemorial;
+    check(interruptedMemorial.update(clearAlert,0)==Screen::Clock&&interruptedMemorial.update(activeAlert,60000,true)==Screen::Warning&&interruptedMemorial.update(activeAlert,69999,true)==Screen::Warning&&interruptedMemorial.update(activeAlert,70000,true)==Screen::Silence,"fresh warning interrupts and then returns to the silence screen");
+    check(presentation(activeAlert,Screen::Clock,false,80,5,false,Screen::Silence).screen==Screen::Silence&&presentation(activeAlert,Screen::Clock,false,80,5,false,Screen::Silence).allowAlertOverride,"silence screen keeps the current alert capsule visible");
+    tm nine{};nine.tm_year=126;nine.tm_mon=11;nine.tm_mday=20;nine.tm_hour=9;nine.tm_isdst=-1;const time_t nineUtc=mktime(&nine);
+    Runtime atNine;atNine.tick(0,false);check(atNine.synchronize(uint64_t(nineUtc))&&atNine.frame(calendar).policy.screen==Screen::Silence,"runtime selects silence at Kyiv local 09:00");
     Runtime preferred;preferred.tick(0,false);faces.rotate=false;check(preferred.configure(faces)&&preferred.frame(calendar).policy.screen==Screen::Analog,"runtime uses fixed selected face without valid time");
     std::cout<<checks<<" runtime checks passed\n";
 }

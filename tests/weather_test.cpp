@@ -46,11 +46,11 @@ int main(int argc,char** argv){const char* dir=argc>1&&argv[1][0]?argv[1]:nullpt
     invalid=s;invalid.low=8;check(!validSample(invalid,utc),"reject inverted daily range");
     invalid=s;invalid.utc=utc+301;check(!validSample(invalid,utc),"reject future current timestamp");
     check(!cache.accept(5,12001,utc,s),"duplicate completion rejected");
-    HostSurface host;ScreenRenderer render(host);DisplayData d;d.timeValid=true;d.hour=10;d.minute=30;d.day=28;d.month=11;d.weekday=5;d.alert={State::Clear,true,false,false};v=cache.view(12000,utc,true,true);render.render(d,v,"Запоріжжя",Screen::Weather,false,localHour);host.save(dir,"weather-day.ppm");check(host.writes>57600,"weather page rendered");host.writes=0;render.render(d,v,"Запоріжжя",Screen::Weather,false,localHour);check(host.writes==0,"identical weather frame zero writes");
+    HostSurface host;ScreenRenderer render(host);DisplayData d;d.timeValid=true;d.hour=10;d.minute=30;d.day=28;d.month=11;d.weekday=5;d.alert={State::Clear,true,false,false};v=cache.view(12000,utc,true,true);render.render(d,v,"Запоріжжя",Screen::Weather,false,localHour);host.save(dir,"weather-day.ppm");check(host.writes>57600,"weather page rendered");unsigned weatherMark=0;for(int y=0;y<40;++y)for(int x=0;x<40;++x)weatherMark+=host.pixels[y*240+x]==display::collegeGold;check(weatherMark>=20,"weather screen carries the college mark in its header");host.writes=0;render.render(d,v,"Запоріжжя",Screen::Weather,false,localHour);check(host.writes==0,"identical weather frame zero writes");
     auto dayPixels=host.pixels;render.render(d,v,"Запоріжжя",Screen::Weather,true,localHour);host.save(dir,"weather-night.ppm");check(host.pixels!=dayPixels,"night palette differs");render.render(d,v,"Запоріжжя",Screen::Weather,false,localHour);check(host.pixels==dayPixels,"night to day pixel parity");
     auto stale=v;stale.fresh=false;d.alert={State::Unknown,false,false,false};render.render(d,stale,"Запоріжжя",Screen::Weather,false,localHour);host.save(dir,"weather-stale.ppm");check(host.pixels!=dayPixels,"stale and unknown state rendered");
     d.alert={State::Active,true,true,true};render.render(d,v,"Запоріжжя",Screen::Weather,true,localHour);HostSurface ref;DisplayRenderer clock(ref);clock.render(d,true);check(host.pixels==ref.pixels,"alert preempts weather even at night");host.save(dir,"weather-alert.ppm");host.writes=0;render.render(d,v,"Запоріжжя",Screen::Weather,true,localHour);check(host.writes==0,"unchanged warning frame zero writes");
-    d.alert={State::Clear,true,false,false};render.render(d,v,"Запоріжжя",Screen::Weather,false,localHour);check(host.pixels==dayPixels,"confirmed clear restores weather");render.render(d,v,"Запоріжжя",Screen::Clock,false,localHour);d.weatherKnown=true;d.weatherFresh=true;d.temperature=5;d.icon=weatherIcon(v.sample.sky,v.sample.day);clock.invalidate();clock.render(d,false);check(host.pixels==ref.pixels,"clock receives same cache sample");
+    d.alert={State::Clear,true,false,false};render.render(d,v,"Запоріжжя",Screen::Weather,false,localHour);check(host.pixels==dayPixels,"confirmed clear restores weather");check(std::count(host.pixels.begin()+display::weatherFooterTop*240,host.pixels.end(),display::safeGreen)>0,"weather footer uses green for confirmed no-alert state");render.render(d,v,"Запоріжжя",Screen::Clock,false,localHour);d.weatherKnown=true;d.weatherFresh=true;d.temperature=5;d.icon=weatherIcon(v.sample.sky,v.sample.day);clock.invalidate();clock.render(d,false);check(host.pixels==ref.pixels,"clock receives same cache sample");
     WeatherView empty;render.render(d,empty,"Запоріжжя",Screen::Weather,false,localHour);host.save(dir,"weather-empty.ppm");check(host.pixels!=dayPixels,"unavailable state distinct");
     auto extreme=v;extreme.sample.temperature=-100;extreme.sample.feels=-100;extreme.sample.low=-100;extreme.sample.high=100;extreme.sample.hours[0].temperature=-100;extreme.sample.hours[0].precipitation=100;render.render(d,extreme,"Дуже довга назва населеного пункту для перевірки",Screen::Weather,false,nullptr);host.save(dir,"weather-extreme.ppm");check(host.writes>0,"long city and extreme numeric values stay in panel bounds");
     std::cout<<"MEASURE: WeatherSample "<<sizeof(WeatherSample)<<" bytes; WeatherCache "<<sizeof(WeatherCache)<<" bytes; ScreenRenderer "<<sizeof(ScreenRenderer)<<" bytes; added glyph data "<<sizeof(kWeatherPixels)+sizeof(kWeatherGlyphs)<<" bytes (native alignment)\n";
@@ -63,7 +63,9 @@ int main(int argc,char** argv){const char* dir=argc>1&&argv[1][0]?argv[1]:nullpt
     auto old=v;old.fresh=false;d.alert={State::Unknown,false,false,false};
     render.render(d,old,"Запоріжжя",Screen::Weather,false,localHour);
     const unsigned footerWrites=host.writes;
-    check(footerWrites<16000&&std::equal(host.pixels.begin(),host.pixels.begin()+display::weatherFooterTop*240,freshFrame.begin()),"status-only update stays within footer");
+    const bool topUnchanged=std::equal(host.pixels.begin(),host.pixels.begin()+display::weatherFooterTop*240,freshFrame.begin());
+    if(footerWrites>=16000||!topUnchanged){int firstDiff=-1;for(int i=0;i<display::weatherFooterTop*240;++i)if(host.pixels[i]!=freshFrame[i]){firstDiff=i/240;break;}std::cerr<<"Weather footer diagnostic: writes="<<footerWrites<<" firstDiffY="<<firstDiff<<'\n';}
+    check(footerWrites<16000&&topUnchanged,"status-only update stays within footer");
     HostSurface statusRef;ScreenRenderer statusRenderer(statusRef);statusRenderer.render(d,old,"Запоріжжя",Screen::Weather,false,localHour);
     check(host.pixels==statusRef.pixels,"partial footer matches full render");
     d.alert={State::Clear,true,false,false};render.render(d,v,"Запоріжжя",Screen::Weather,false,localHour);check(host.pixels==freshFrame,"fresh status restores exact frame");
@@ -77,7 +79,7 @@ int main(int argc,char** argv){const char* dir=argc>1&&argv[1][0]?argv[1]:nullpt
         for(int y=0;y<24;++y)for(int x=0;x<24;++x)icons[index][y*24+x]=host.pixels[(display::weatherIconY-12+y)*240+108+x];
         ++index;
     }
-    bool distinct=true;for(unsigned i=0;i<9;++i)for(unsigned j=i+1;j<9;++j)distinct=distinct&&icons[i]!=icons[j];
+    bool distinct=true;for(unsigned i=0;i<9;++i)for(unsigned j=i+1;j<9;++j)if(icons[i]==icons[j]){distinct=false;std::cerr<<"Duplicate daylight forecast icon samples: "<<i<<','<<j<<'\n';}
     check(distinct,"all nine daylight forecast states distinct");
     check(icons[0]!=icons[9]&&icons[1]!=icons[10],"clear and partly cloudy use distinct night symbols");
     auto conditionsFrame=v;conditionsFrame.sample.sky=Condition::Rain;
@@ -133,17 +135,30 @@ int main(int argc,char** argv){const char* dir=argc>1&&argv[1][0]?argv[1]:nullpt
         brand.render(face,sampleFace,"Запоріжжя",Screen::CollegeLogo,false,localHour);check(target.pixels.front()==display::collegeNavy,"college identity returns after confirmed clear");
     }
     for(auto kind:{Screen::Analog,Screen::Modular})for(bool tint:{false,true}){
-        HostSurface target;ScreenRenderer faces(target);faces.render(face,sampleFace,"Запоріжжя",kind,tint,localHour);
+        HostSurface target;ScreenRenderer faces(target);faces.render(face,sampleFace,"Запоріжжя",kind,tint,localHour);unsigned faceMark=0;const Pixel markColor=tint?display::collegeNightGold:display::collegeGold;for(int y=0;y<40;++y)for(int x=0;x<40;++x)faceMark+=target.pixels[y*240+x]==markColor;check(faceMark>=20,"additional clock face carries the college mark");
         target.save(dir,kind==Screen::Analog?(tint?"analog-night.ppm":"analog-day.ppm"):(tint?"modular-night.ppm":"modular-day.ppm"));
         auto original=target.pixels;target.writes=0;faces.render(face,sampleFace,"Запоріжжя",kind,tint,localHour);check(target.writes==0,"unchanged additional face has zero writes");
         auto warning=face;warning.alert={State::Active,true,true,true};warning.alert.level=ThreatLevel::Yellow;
         faces.render(warning,sampleFace,"Запоріжжя",kind,tint,localHour);HostSurface expected;DisplayRenderer alert(expected);alert.render(warning,false);check(expected.pixels==target.pixels,"warning completely preempts additional face");
         faces.render(face,sampleFace,"Запоріжжя",kind,tint,localHour);check(target.pixels==original,"additional face returns pixel-exact after warning");
-        auto clear=face;clear.alert={State::Clear,true,false,false};target.writes=0;faces.render(clear,sampleFace,"Запоріжжя",kind,tint,localHour);check(std::equal(original.begin(),original.begin()+214*240,target.pixels.begin())&&target.writes<16000,"additional face footer updates independently");
+        auto clear=face;clear.alert={State::Clear,true,false,false};target.writes=0;faces.render(clear,sampleFace,"Запоріжжя",kind,tint,localHour);check(std::equal(original.begin(),original.begin()+214*240,target.pixels.begin())&&target.writes<16000,"additional face footer updates independently");check(std::count(target.pixels.begin()+214*240,target.pixels.end(),display::safeGreen)>0,"additional faces use green for confirmed no-alert state");
         auto next=face;next.minute=42;faces.render(next,sampleFace,"Запоріжжя",kind,tint,localHour);HostSurface clean;ScreenRenderer fresh(clean);fresh.render(next,sampleFace,"Запоріжжя",kind,tint,localHour);check(target.pixels==clean.pixels,"changed additional face equals fresh render");
         auto unknown=face;unknown.timeValid=false;WeatherView missing;faces.render(unknown,missing,"Запоріжжя",kind,tint,localHour);check(target.pixels!=original,"missing time is not a fabricated clock");
         target.save(dir,kind==Screen::Analog?(tint?"analog-night-unknown.ppm":"analog-unknown.ppm"):(tint?"modular-night-unknown.ppm":"modular-unknown.ppm"));
         if(kind==Screen::Modular){auto extremeFace=sampleFace;extremeFace.sample.temperature=-100;extremeFace.fresh=false;faces.render(face,extremeFace,"Запоріжжя",kind,tint,localHour);target.save(dir,tint?"modular-night-extreme.ppm":"modular-extreme.ppm");check(target.pixels!=original,"extreme stale modular weather is distinct");}
+    }
+    {
+        HostSurface target;ScreenRenderer observance(target);auto silence=face;silence.hour=9;silence.minute=0;
+        observance.render(silence,WeatherView{},"Запоріжжя",Screen::Silence,false,localHour);
+        check(target.pixels.front()==display::collegeNavy&&std::find(target.pixels.begin(),target.pixels.end(),display::collegeGold)!=target.pixels.end(),"minute of silence uses the college palette and emblem");
+        check(std::find(target.pixels.begin(),target.pixels.end(),display::foreground)!=target.pixels.end(),"minute of silence shows a clear time hierarchy");
+        target.save(dir,"silence-day.ppm");target.writes=0;observance.render(silence,WeatherView{},"Запоріжжя",Screen::Silence,false,localHour);check(target.writes==0,"unchanged minute of silence card writes no pixels");
+        auto warning=silence;warning.alert={State::Active,true,true,true,State::Active,ThreatLevel::Red};
+        observance.render(warning,WeatherView{},"Запоріжжя",Screen::Silence,false,localHour,false);
+        check(target.pixels.front()==display::black,"full warning preempts the minute of silence when required");
+        observance.render(warning,WeatherView{},"Запоріжжя",Screen::Silence,false,localHour,true);
+        check(target.pixels.front()==display::collegeNavy&&std::find(target.pixels.begin(),target.pixels.end(),display::alertPill)!=target.pixels.end(),"silence card keeps the current alert visibly pinned");
+        target.save(dir,"silence-warning.ppm");
     }
     // The three modular cards have independent invalidation and exact full-frame parity.
     for(bool tint:{false,true}){

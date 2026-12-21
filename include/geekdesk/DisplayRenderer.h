@@ -63,12 +63,17 @@ public:
         }else{
             if(dateChanged){clear(0,display::clockDateTop,display::width,display::clockDateBottom-display::clockDateTop);date(d,muted,tint);}
             if(timeChanged)clock(d,fg,full);
-            if(weatherChanged){clear(0,display::clockWeatherTop,display::width,display::clockWeatherBottom-display::clockWeatherTop);weather(d,fg,muted,tint);}
+            if(weatherChanged){clear(0,display::clockWeatherTop,display::homeStatusDividerX,
+                                     display::clockWeatherBottom-display::clockWeatherTop);weather(d,fg,muted,tint);}
             if(stateChanged){
-                clear(0,display::clockStatusTop,display::width,display::height-display::clockStatusTop);
-                if(d.alert.warning)alertStatus(d,tint);
-                else {const bool ok=d.alert.current&&d.alert.state==State::Clear;centered(ok?"Тривоги немає":"Стан тривоги невідомий",small(),display::clockStatusBaseline,tint?muted:ok?muted:amber);}
+                clear(display::homeStatusDividerX+1,display::clockWeatherTop,
+                      display::width-display::homeStatusDividerX-1,
+                      display::clockWeatherBottom-display::clockWeatherTop);
+                alertStatus(d);
             }
+            if(full)s_.fill(display::homeStatusDividerX,display::homeStatusDividerTop,1,
+                            display::homeStatusDividerBottom-display::homeStatusDividerTop,
+                            display::homeStatusDivider);
         }
         previous_=d;previous_.territory[sizeof(previous_.territory)-1]=0;night_=tint;warningScreen_=warning;initialized_=true;
     }
@@ -76,6 +81,7 @@ private:
     friend class WeatherRenderer;
     friend class FaceRenderer;
     friend class CollegeLogoRenderer;
+    friend class SilenceRenderer;
     using Background = Pixel (*)(void*,int,int);
     Background background_=nullptr; void* backgroundContext_=nullptr;
     struct Font { const Glyph* glyphs; unsigned count; const uint8_t* pixels; };
@@ -85,11 +91,12 @@ private:
     static Font large(){return {kLargeGlyphs,sizeof(kLargeGlyphs)/sizeof(Glyph),kLargePixels};}
     static constexpr Pixel black=display::black,red=display::critical,amber=display::caution;
     Surface& s_; DisplayData previous_; bool initialized_=false,night_=false,warningScreen_=false;
-    Pixel backgroundColor_=black,homeCardColor_=display::homeWeatherCard;
+    Pixel backgroundColor_=black;
     Pixel row_[80]; // Largest glyph row is smaller than 80 pixels (160 bytes).
     void clear(int x,int y,int w,int h){s_.fill(x,y,w,h,backgroundColor_);}
-    void capsule(int x,int y,int w,int h,Pixel color){
-        const int radius=h/2;
+    void roundedRect(int x,int y,int w,int h,int radius,Pixel color){
+        if(radius<0)radius=0;
+        if(radius>h/2)radius=h/2;
         for(int row=0;row<h;++row){
             const int edge=row<radius?radius-row:row>=h-radius?row-(h-radius)+1:0;
             int inset=0;
@@ -97,6 +104,7 @@ private:
             s_.fill(x+inset,y+row,w-2*inset,1,color);
         }
     }
+    void capsule(int x,int y,int w,int h,Pixel color){roundedRect(x,y,w,h,h/2,color);}
     static const char* alertLabel(const View& alert){
         if(!alert.current)return "Тривога · очікуємо оновлення";
         const State kind=alert.state;
@@ -119,14 +127,48 @@ private:
         if(kind==State::Preliminary||kind==State::Partial)return tint?display::alertPillCautionNight:display::alertPillCaution;
         return tint?display::alertPillUnknownNight:display::alertPillUnknown;
     }
-    void alertStatus(const DisplayData& d,bool tint){
-        const char* label=alertLabel(d.alert);
-        const Pixel accent=alertAccent(d.alert);
-        capsule(display::alertPillX,display::alertPillY,display::alertPillWidth,display::alertPillHeight,
-                alertBackground(d.alert,tint));
-        const int dotX=display::alertPillX+16,dotY=display::alertPillY+6;
-        s_.fill(dotX+2,dotY,5,1,accent);s_.fill(dotX+1,dotY+1,7,4,accent);s_.fill(dotX+2,dotY+5,5,1,accent);
-        centered(label,small(),display::clockStatusBaseline,accent,128,display::center+7,160);
+    void alertStatus(const DisplayData& d){
+        const bool clearState=d.alert.current&&d.alert.state==State::Clear;
+        const Pixel accent=d.alert.warning?alertAccent(d.alert):clearState?display::safeGreen:amber;
+        const char* first="Стан";
+        const char* second="невідомий";
+        if(clearState){first="Тривоги";second="немає";}
+        else if(d.alert.warning&&!d.alert.current){first="Тривога";second="не оновлена";}
+        else if(d.alert.current&&d.alert.state==State::Preliminary){first="Попередня";second="загроза";}
+        else if(d.alert.current&&d.alert.state==State::Partial){first="Часткова";second="тривога";}
+        else if(d.alert.current&&d.alert.state==State::Active&&d.alert.level==ThreatLevel::Yellow){first="Жовтий";second="рівень";}
+        else if(d.alert.current&&d.alert.state==State::Active){first="Повітряна";second="тривога";}
+        if(clearState)checkIcon(display::homeAlertIconCenterX,display::homeAlertIconCenterY,accent);
+        else warningIconAt(display::homeAlertIconCenterX,display::homeAlertIconCenterY,
+                           display::homeAlertIconSide,accent,
+                           d.alert.current?d.alert.level:ThreatLevel::Unknown);
+        centered(first,small(),display::homeAlertTitleBaseline,accent,48,
+                 display::homeAlertTextCenterX,display::homeAlertTextWidth);
+        centered(second,small(),display::homeAlertSubtitleBaseline,accent,48,
+                 display::homeAlertTextCenterX,display::homeAlertTextWidth);
+    }
+    void checkIcon(int centerX,int centerY,Pixel color){
+        int x0=centerX-7,y0=centerY-1,x1=centerX-2,y1=centerY+5;
+        int dx=x1>=x0?x1-x0:x0-x1,sx=x0<x1?1:-1;
+        int dy=y1>=y0?y1-y0:y0-y1,sy=y0<y1?1:-1,err=dx-dy;
+        for(;;){s_.fill(x0,y0,2,2,color);if(x0==x1&&y0==y1)break;const int twice=2*err;
+            if(twice>-dy){err-=dy;x0+=sx;}if(twice<dx){err+=dx;y0+=sy;}}
+        x0=centerX-2;y0=centerY+5;x1=centerX+8;y1=centerY-6;
+        dx=x1>=x0?x1-x0:x0-x1;sx=x0<x1?1:-1;
+        dy=y1>=y0?y1-y0:y0-y1;sy=y0<y1?1:-1;err=dx-dy;
+        for(;;){s_.fill(x0,y0,2,2,color);if(x0==x1&&y0==y1)break;const int twice=2*err;
+            if(twice>-dy){err-=dy;x0+=sx;}if(twice<dx){err+=dx;y0+=sy;}}
+    }
+    void warningIconAt(int centerX,int centerY,int side,Pixel accent,ThreatLevel level){
+        if(side<=0||side>48)return;
+        const uint8_t* mask=level==ThreatLevel::Yellow?kAlertYellowMask:
+                            level==ThreatLevel::Red?kAlertRedMask:kAlertUnknownMask;
+        const int left=centerX-side/2,top=centerY-side/2;
+        for(int y=0;y<side;++y){const unsigned sy=unsigned(y*display::alertIconSize/side);
+            for(int x=0;x<side;++x){const unsigned sx=unsigned(x*display::alertIconSize/side);
+                const unsigned index=sy*display::alertIconSize+sx;const unsigned packed=readByte(mask+index/2);
+                row_[x]=shade(accent,index%2?packed&15:packed>>4,backgroundColor_);}
+            s_.span(left,top+y,row_,unsigned(side));}
     }
     void collegeLogoMark(int x,int y,int size,Pixel color,Pixel bg){
         if(size<=0||size>240)return;
@@ -139,7 +181,9 @@ private:
                     const unsigned index=sy*kCollegeLogoMaskSide+sx;
                     const uint8_t packed=readByte(kCollegeLogoMask+index/2);
                     const unsigned alpha=index%2?packed&15:packed>>4;
-                    row_[i]=shade(color,alpha,bg);
+                    const int px=x+offset+int(i),py=y+dy;
+                    const Pixel base=background_?background_(backgroundContext_,px,py):bg;
+                    row_[i]=shade(color,alpha,base);
                 }
                 s_.span(x+offset,y+dy,row_,count);
             }
@@ -206,7 +250,7 @@ private:
         }
     }
     // Both information faces use exactly the same antialiased weather symbols.
-    void weatherSymbol(int x,int y,DisplayData::WeatherIcon kind,Pixel monochrome,bool tint){
+    void weatherSymbol(int x,int y,DisplayData::WeatherIcon kind,Pixel monochrome,bool tint,int size=kWeatherIconSize){
         using I=DisplayData::WeatherIcon;
         const uint8_t* mask=nullptr; Pixel accent=display::sun;
         switch(kind){
@@ -222,41 +266,38 @@ private:
             case I::Thunder: mask=kWeatherThunderIcon;break;
             default:return;
         }
+        if(size<=0||size>80)return;
         const Pixel primary=tint?monochrome:display::cloud,secondary=tint?monochrome:accent;
-        const int left=x-kWeatherIconSize/2,top=y-kWeatherIconSize/2;
-        for(int row=0;row<kWeatherIconSize;++row){
-            for(int col=0;col<kWeatherIconSize;++col){
-                const unsigned k=unsigned(row*kWeatherIconSize+col);
+        const int left=x-size/2,top=y-size/2;
+        for(int row=0;row<size;++row){
+            for(int col=0;col<size;++col){
+                const unsigned sx=unsigned(col*kWeatherIconSize/size),sy=unsigned(row*kWeatherIconSize/size);
+                const unsigned k=sy*kWeatherIconSize+sx;
                 const auto a=readByte(mask+k/2),b=readByte(mask+kWeatherIconLayerBytes+k/2);
                 const Pixel base=background_?background_(backgroundContext_,left+col,top+row):backgroundColor_;
                 const unsigned pa=k%2?a&15:a>>4,sa=k%2?b&15:b>>4;
                 row_[col]=kind==I::Thunder?shade(secondary,sa,shade(primary,pa,base)):shade(primary,pa,shade(secondary,sa,base));
             }
-            s_.span(left,top+row,row_,kWeatherIconSize);
+            s_.span(left,top+row,row_,unsigned(size));
         }
     }
     void weather(const DisplayData& d,Pixel fg,Pixel muted,bool tint){
-        homeCardColor_=tint?display::homeWeatherCardNight:display::homeWeatherCard;
-        background_=&DisplayRenderer::homeWeatherBackground;backgroundContext_=this;
-        capsule(display::homeWeatherCardX,display::homeWeatherCardY,display::homeWeatherCardWidth,display::homeWeatherCardHeight,homeCardColor_);
-        if(!d.weatherKnown||d.temperature < -100||d.temperature>100){
-            centered("Погода недоступна",small(),display::clockWeatherBaseline,muted);
-            background_=nullptr;backgroundContext_=nullptr;return;
-        }
+        const bool known=d.weatherKnown&&d.temperature>=-100&&d.temperature<=100;
         char b[16];
-        if(d.temperature<0)std::snprintf(b,sizeof(b),"−%d°",-int(d.temperature));
+        if(!known)std::snprintf(b,sizeof(b),"−−°");
+        else if(d.temperature<0)std::snprintf(b,sizeof(b),"−%d°",-int(d.temperature));
         else if(d.temperature>0)std::snprintf(b,sizeof(b),"+%d°",int(d.temperature));
         else std::snprintf(b,sizeof(b),"0°");
-        // Keep the symbol and temperature centered together, regardless of sign or width.
-        const int tw=textAdvance(b,compact());
-        const bool hasIcon=d.icon!=DisplayData::WeatherIcon::Unknown;
-        const int left=display::center-(tw+(hasIcon?38:0))/2;
-        const int cx=left+14,cy=display::clockWeatherIconY;
-        centered(b,compact(),display::clockWeatherBaseline,fg,128,left+(hasIcon?38:0)+tw/2);
-        weatherSymbol(cx,cy,d.icon,tint?muted:fg,tint);
-        if(!d.weatherFresh)centered("Дані погоди неактуальні",small(),display::clockWeatherFreshnessBaseline,tint?muted:amber);
-        background_=nullptr;backgroundContext_=nullptr;
+        centered(b,compact(),display::clockWeatherBaseline,known?fg:muted,128,
+                 display::homeWeatherTempCenterX,display::homeWeatherTempWidth);
+        if(known&&d.icon!=DisplayData::WeatherIcon::Unknown)
+            weatherSymbol(display::homeWeatherIconX,display::homeWeatherIconY,d.icon,fg,tint,
+                          display::homeWeatherIconSide);
+        if(known&&!d.weatherFresh){
+            const int cx=display::homeWeatherIconX+10,cy=display::homeWeatherIconY-15;
+            s_.fill(cx-2,cy-2,5,5,backgroundColor_);
+            s_.fill(cx-1,cy-2,3,1,amber);s_.fill(cx-2,cy-1,5,3,amber);s_.fill(cx-1,cy+2,3,1,amber);
+        }
     }
-    static Pixel homeWeatherBackground(void* context,int,int){return static_cast<DisplayRenderer*>(context)->homeCardColor_;}
 };
 } // namespace geekdesk

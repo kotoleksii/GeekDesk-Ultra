@@ -1,10 +1,10 @@
-# GeekDesk Ultra — Stage 8C.32 фірмовий фон HomeView
+# GeekDesk Ultra — Stage 8C.33 HomeView
 
-# Stage 8C.32 — фірмовий фон Головної
+## Stage 8C.33 — HomeView, знак коледжу та Хвилина мовчання
 
-HomeView now uses the college brand navy `#00235E` for its full-screen canvas in day and night modes. Night text and the college mark use a subdued cool palette with measured contrast above 4.5:1; the full-screen warning remains black. The Stage 8C.32 public gate-0 target build passes, but C32 has not been installed. C31 firmware was installed with separate authorization and readback verification; Alerts.in.ua and Open-Meteo both returned accepted data, while a Soft WDT reset was also observed in the synchronous TLS path. [QA](QA.md) · [report](STAGE-8C.32-REPORT.md).
+Головна зберігає фірмовий синій `#00235E`; дата вирівняна зі знаком коледжу, а підтверджений стан «Тривоги немає» позначається зеленим. Щодня о 09:00 за київським місцевим часом з’являється спокійна повноекранна картка мовчання. Повноекранний сигнал нової чи зміненої тривоги його перериває, поточний стан тривоги також лишається видимим унизу. Погода зберігає мінімальну ієрархію: велика піктограма й температура, короткий прогноз та незалежні рядки свіжості й тривоги.
 
-Production remains blocked by the observed watchdog reset during upstream TLS, unverified C31 `/api/status` and valid-CSRF settings save, missing on-device confirmation of the 200-second HomeView rotation and C32 color, unconfirmed TFT CS, untested recovery, and a long soak. The public hardware gate remains 0.
+Native й UBSan: **594/594** кожен; host runner: **3/3**; ESP8266 gate=0 build: **636,880 Б**, SHA-256 `63a47ee2eb73e7ca23f60643c3b7738dddb7becf6ee38f0a362fd62c1b5317be`. C33 — source candidate, його не встановлювали. C31 на платі раніше підтвердив Alerts.in.ua UID 12 і Open-Meteo, але мав Soft WDT reset у синхронному TLS шляху. Не повторювати `/api/status`, доки watchdog не розібраний. Фізична перевірка C33, TFT CS, відновлення, LocalAdmin save і тривалий soak лишаються відкритими. [QA](QA.md) · [звіт](STAGE-8C.33-REPORT.md) · [галерея](design/preview.html).
 
 **Stage 8C.29 — LocalAdmin request lifecycle.** A pending device-status request is cancelled when its tab is hidden or a newer foreground refresh starts; `/api/status` reports the C29 candidate label. With the user's separate authorization, private C29 gate=1 firmware and LittleFS were installed and verified on the device. See the [report](STAGE-8C.29-REPORT.md).
 

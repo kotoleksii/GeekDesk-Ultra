@@ -8,6 +8,8 @@ public:
     explicit FaceRenderer(DisplayRenderer& r):r_(r){}
     void invalidate(){valid_=false;}
     void render(const DisplayData& d,Screen screen,bool night){
+        r_.backgroundColor_=display::black;
+        r_.background_=nullptr;r_.backgroundContext_=nullptr;
         // Defense in depth for direct rendering outside the screen dispatcher.
         if(d.alert.warning){if(valid_)r_.invalidate();r_.render(d,false);valid_=false;return;}
         const bool clear=d.alert.current&&d.alert.state==State::Clear;
@@ -21,12 +23,24 @@ public:
             r_.background_=nullptr;r_.s_.fill(0,0,240,display::faceFooterTop,display::black);
         }
         if(screen==Screen::Analog){
-            if(full||!sameTime)analog(d,time,fg,muted,night);
+            if(full||!sameTime){
+                analog(d,time,fg,muted,night);
+                r_.collegeLogoMark(display::homeCollegeMarkX,display::homeCollegeMarkY,
+                                   display::collegeLogoBadgeSide,
+                                   night?display::collegeNightGold:display::collegeGold,display::black);
+            }
         }else if(full||!sameTime||!sameDate||!sameWeather){
             // Each module owns its rounded surface; redraw only dirty modules.
             modular(d,time,fg,muted,night,full||!sameTime,full||!sameWeather,full||!sameDate||time!=time_);
+            if(full||!sameTime){
+                r_.background_=&FaceRenderer::background;r_.backgroundContext_=this;
+                r_.collegeLogoMark(display::homeCollegeMarkX,display::homeCollegeMarkY,
+                                   display::collegeLogoBadgeSide,
+                                   night?display::collegeNightGold:display::collegeGold,display::faceCard);
+                r_.background_=nullptr;r_.backgroundContext_=nullptr;
+            }
         }
-        if(full||clear!=clear_){r_.clear(0,display::faceFooterTop,240,240-display::faceFooterTop);r_.centered(clear?"Тривоги немає":"Стан тривоги невідомий",r_.small(),display::faceFooterBaseline,night?muted:clear?muted:display::caution);}
+        if(full||clear!=clear_){r_.clear(0,display::faceFooterTop,240,240-display::faceFooterTop);r_.centered(clear?"Тривоги немає":"Стан тривоги невідомий",r_.small(),display::faceFooterBaseline,clear?display::safeGreen:display::caution);}
         screen_=screen;night_=night;time_=time;hour_=d.hour;minute_=d.minute;day_=d.day;month_=d.month;weekday_=d.weekday;known_=d.weatherKnown;fresh_=d.weatherFresh;temp_=d.temperature;icon_=d.icon;clear_=clear;valid_=true;
     }
 private:

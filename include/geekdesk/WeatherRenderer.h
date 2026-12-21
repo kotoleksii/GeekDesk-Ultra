@@ -2,6 +2,7 @@
 #include "DisplayRenderer.h"
 #include "FaceRenderer.h"
 #include "CollegeLogoRenderer.h"
+#include "SilenceRenderer.h"
 #include "WeatherCore.h"
 #include "WeatherAtmosphere.h"
 namespace geekdesk {
@@ -27,15 +28,16 @@ public:
     explicit WeatherRenderer(DisplayRenderer& renderer):r_(renderer){}
     void invalidate(){valid_=false;}
     void render(const DisplayData& clock,const WeatherView& v,const char* city,bool night,LocalHour localHour,bool allowAlertOverride=false){
+        r_.backgroundColor_=display::black;
         // Safety invariant: even a direct weather render cannot hide an active warning.
         if(clock.alert.warning&&!allowAlertOverride){if(valid_)r_.invalidate();r_.render(clock,night);valid_=false;return;}
-        Model m; m.known=v.known;m.fresh=v.fresh;m.daily=v.daily;m.day=v.sample.day;m.sky=v.sample.sky;m.temperature=v.sample.temperature;m.feels=v.sample.feels;m.low=v.sample.low;m.high=v.sample.high;m.night=night;
+        Model m; m.known=v.known;m.fresh=v.fresh;m.daily=v.daily;m.day=v.sample.day;m.sky=v.sample.sky;m.temperature=v.sample.temperature;m.low=v.sample.low;m.high=v.sample.high;m.night=night;
         std::snprintf(m.alertStatus,sizeof(m.alertStatus),"%s",clock.alert.warning?DisplayRenderer::alertLabel(clock.alert):
                       clock.alert.current&&clock.alert.state==State::Clear?"Тривоги немає":"Стан тривоги невідомий");
         m.alertColor=clock.alert.warning?DisplayRenderer::alertAccent(clock.alert):
-                     clock.alert.current&&clock.alert.state==State::Clear?display::secondary(night):display::caution;
+                     clock.alert.current&&clock.alert.state==State::Clear?display::safeGreen:display::caution;
         std::snprintf(m.city,sizeof(m.city),"%s",city?city:"Запоріжжя");
-        if(v.known){m.count=v.sample.count>5?5:v.sample.count;for(unsigned i=0;i<m.count;++i){auto& slot=m.hours[i];const auto& h=v.sample.hours[i];slot.temperature=h.temperature;slot.sky=h.sky;slot.day=h.day;slot.pop=h.precipitation;uint8_t hr=0;slot.hour=localHour&&localHour(h.utc,v.sample.utcOffset,hr)&&hr<24?int8_t(hr):-1;}}
+        if(v.known){m.count=v.sample.count>5?5:v.sample.count;for(unsigned i=0;i<m.count;++i){auto& slot=m.hours[i];const auto& h=v.sample.hours[i];slot.temperature=h.temperature;slot.sky=h.sky;slot.day=h.day;uint8_t hr=0;slot.hour=localHour&&localHour(h.utc,v.sample.utcOffset,hr)&&hr<24?int8_t(hr):-1;}}
         if(valid_&&same(m,last_))return;
         const bool footerOnly=valid_&&sameWeatherContent(m,last_);
         last_=m;valid_=true;r_.invalidate();
@@ -44,27 +46,52 @@ public:
         r_.background_=&WeatherRenderer::background;r_.backgroundContext_=this;
         Pixel fg=display::text(night),muted=night?display::nightMuted:display::weatherMuted;
         if(!footerOnly){
-        r_.centered(m.city,r_.medium(),display::weatherCityBaseline,fg,sizeof(m.city));
-        if(m.known){char b[64];formatTemp(b,sizeof(b),m.temperature);r_.centered(b,temperatureFont(),display::weatherTempBaseline,fg);r_.centered(conditionLabel(m.sky),r_.small(),display::weatherConditionBaseline,fg);
-            char feels[16],high[16],low[16];formatTemp(feels,sizeof(feels),m.feels);formatTemp(high,sizeof(high),m.high);formatTemp(low,sizeof(low),m.low);
-            std::snprintf(b,sizeof(b),"Відчувається як %s",feels);r_.centered(b,r_.small(),display::weatherFeelsBaseline,muted);
-            if(m.daily){std::snprintf(b,sizeof(b),"Макс. %s   Мін. %s",high,low);r_.centered(b,r_.small(),display::weatherRangeBaseline,fg);}else r_.centered("Добові дані неактуальні",r_.small(),display::weatherRangeBaseline,muted);
-            if(m.count){for(unsigned i=0;i<m.count;++i){int x=display::center-(int(m.count)-1)*display::forecastStep/2+display::forecastStep*int(i);const auto& slot=m.hours[i];if(slot.hour>=0)std::snprintf(b,sizeof(b),"%02d:00",int(slot.hour));else std::snprintf(b,sizeof(b),"--:--");r_.centered(b,r_.small(),display::weatherHourBaseline,muted,48,x,display::forecastWidth);r_.weatherSymbol(x,display::weatherIconY,weatherIcon(slot.sky,slot.day),fg,night);formatTemp(b,sizeof(b),slot.temperature);r_.centered(b,r_.small(),display::weatherHourlyTempBaseline,fg,48,x,display::forecastWidth);if(slot.pop>=0){std::snprintf(b,sizeof(b),"%d%%",int(slot.pop));r_.centered(b,r_.small(),display::weatherPopBaseline,night?muted:display::precipitation,48,x,display::forecastWidth);}}}
-            else r_.centered("Прогноз недоступний",r_.small(),183,muted);
-        }else {r_.centered("−",temperatureFont(),display::weatherTempBaseline,fg);r_.centered("Погода недоступна",r_.medium(),111,muted);r_.centered("Очікуємо оновлення",r_.small(),183,muted);}
+        r_.collegeLogoMark(display::homeCollegeMarkX,display::homeCollegeMarkY,display::collegeLogoBadgeSide,
+                           night?display::collegeNightGold:display::collegeGold,bg(display::homeCollegeMarkX,display::homeCollegeMarkY));
+        r_.centered(m.city,r_.medium(),display::weatherCityBaseline,fg,sizeof(m.city),138,184);
+        char b[64];
+        if(m.known){
+            r_.weatherSymbol(display::weatherHeroIconX,display::weatherHeroIconY,
+                             weatherIcon(m.sky,m.day),fg,night,display::weatherHeroIconSide);
+            formatTemp(b,sizeof(b),m.temperature);
+            r_.centered(b,temperatureFont(),display::weatherTempBaseline,fg);
+            r_.centered(conditionLabel(m.sky),r_.small(),display::weatherConditionBaseline,fg);
+            if(m.daily){char high[16],low[16];formatTemp(high,sizeof(high),m.high);formatTemp(low,sizeof(low),m.low);
+                std::snprintf(b,sizeof(b),"Макс. %s  ·  Мін. %s",high,low);
+                r_.centered(b,r_.small(),display::weatherRangeBaseline,muted);}
+            if(m.count){
+                const unsigned shown=m.count>3?3:m.count;
+                const int centers[3]={60,120,180};
+                for(unsigned i=0;i<shown;++i){
+                    const unsigned index=shown==3?(i==0?0:i==1?m.count/2:m.count-1):i;
+                    const auto& slot=m.hours[index];const int x=shown==3?centers[i]:display::center+(int(i)*2-int(shown-1))*30;
+                    if(slot.hour>=0)std::snprintf(b,sizeof(b),"%02d:00",int(slot.hour));else std::snprintf(b,sizeof(b),"--:--");
+                    r_.centered(b,r_.small(),display::weatherHourBaseline,muted,48,x,display::forecastWidth);
+                    r_.weatherSymbol(x,display::weatherIconY,weatherIcon(slot.sky,slot.day),fg,night,
+                                     display::weatherHourlyIconSide);
+                    formatTemp(b,sizeof(b),slot.temperature);
+                    r_.centered(b,r_.small(),display::weatherHourlyTempBaseline,fg,48,x,display::forecastWidth);
+                }
+            }else r_.centered("Прогноз недоступний",r_.small(),display::weatherIconY,muted);
+        }else{
+            r_.centered("−−°",temperatureFont(),display::weatherTempBaseline,fg);
+            r_.centered("Погода недоступна",r_.small(),display::weatherConditionBaseline,muted);
+            r_.centered("Прогноз недоступний",r_.small(),display::weatherIconY,muted);
+        }
         }
         const bool stale=m.known&&!m.fresh;
-        const Pixel statusColor=night?muted:display::caution;
-        r_.centered(stale?"Дані погоди неактуальні":"Open-Meteo",r_.small(),display::weatherFreshnessBaseline,stale?statusColor:muted);
-        r_.centered(m.alertStatus,r_.small(),display::weatherAlertBaseline,m.alertColor);
+        if(stale)r_.centered("Неактуально",r_.small(),display::weatherFreshnessBaseline,display::caution,
+                             48,display::weatherFreshnessCenterX,display::weatherFreshnessWidth);
+        r_.centered(m.alertStatus,r_.small(),display::weatherAlertBaseline,m.alertColor,128,
+                    display::weatherAlertCenterX,display::weatherAlertWidth);
         r_.background_=nullptr;r_.backgroundContext_=nullptr;
     }
 private:
-    struct Slot{int16_t temperature=0;Condition sky=Condition::Unknown;int8_t hour=-1,pop=-1;bool day=false;};
-    struct Model{char city[96]{},alertStatus[48]{};bool known=false,fresh=false,daily=false,day=false,night=false;Pixel alertColor=display::caution;Condition sky=Condition::Unknown;int16_t temperature=0,feels=0,low=0,high=0;uint8_t count=0;Slot hours[5];};
+    struct Slot{int16_t temperature=0;Condition sky=Condition::Unknown;int8_t hour=-1;bool day=false;};
+    struct Model{char city[96]{},alertStatus[48]{};bool known=false,fresh=false,daily=false,day=false,night=false;Pixel alertColor=display::caution;Condition sky=Condition::Unknown;int16_t temperature=0,low=0,high=0;uint8_t count=0;Slot hours[5];};
     DisplayRenderer& r_;Model last_;bool valid_=false;
     static bool same(const Model& a,const Model& b){return a.fresh==b.fresh&&a.alertColor==b.alertColor&&std::strcmp(a.alertStatus,b.alertStatus)==0&&sameWeatherContent(a,b);}
-    static bool sameWeatherContent(const Model& a,const Model& b){if(std::strcmp(a.city,b.city)||a.known!=b.known||a.daily!=b.daily||a.day!=b.day||a.night!=b.night||a.sky!=b.sky||a.temperature!=b.temperature||a.feels!=b.feels||a.low!=b.low||a.high!=b.high||a.count!=b.count)return false;for(unsigned i=0;i<a.count;++i){const auto& x=a.hours[i];const auto& y=b.hours[i];if(x.temperature!=y.temperature||x.sky!=y.sky||x.hour!=y.hour||x.pop!=y.pop||x.day!=y.day)return false;}return true;}
+    static bool sameWeatherContent(const Model& a,const Model& b){if(std::strcmp(a.city,b.city)||a.known!=b.known||a.daily!=b.daily||a.day!=b.day||a.night!=b.night||a.sky!=b.sky||a.temperature!=b.temperature||a.low!=b.low||a.high!=b.high||a.count!=b.count)return false;for(unsigned i=0;i<a.count;++i){const auto& x=a.hours[i];const auto& y=b.hours[i];if(x.temperature!=y.temperature||x.sky!=y.sky||x.hour!=y.hour||x.day!=y.day)return false;}return true;}
     static DisplayRenderer::Font temperatureFont(){return {kWeatherGlyphs,sizeof(kWeatherGlyphs)/sizeof(Glyph),kWeatherPixels};}
     static void formatTemp(char* b,size_t n,int16_t t){if(t<0)std::snprintf(b,n,"−%d°",-int(t));else std::snprintf(b,n,"%d°",int(t));}
     // Interpolate a small immutable cloud field; no heap or framebuffer.
@@ -93,15 +120,7 @@ private:
     }
     Pixel bg(int x,int y)const{
         if(y>=display::weatherFooterTop)return last_.night?display::black:display::weatherFooter;
-        const Pixel base=last_.night?display::black:atmosphere(x,y);
-        if(y>=display::weatherCardTop&&y<display::weatherCardBottom){
-            const int r=display::weatherCardRadius,top=display::weatherCardTop+r,bottom=display::weatherCardBottom-1-r;
-            int dy=y<top?top-y:y>bottom?y-bottom:0,inset=0;
-            while(inset<r&&(r-inset)*(r-inset)+dy*dy>r*r)++inset;
-            if(x>=display::weatherCardInset+inset&&x<display::width-display::weatherCardInset-inset)
-                return last_.night?display::nightCard:DisplayRenderer::shade(display::weatherCardTint,display::weatherCardAlpha,base);
-        }
-        return base;
+        return last_.night?display::black:atmosphere(x,y);
     }
     static Pixel dither(int x,int y,unsigned red,unsigned green,unsigned blue){
         // Ordered 2x2 dithering reduces visible RGB565 gradient banding.
@@ -113,18 +132,19 @@ private:
 };
 class ScreenRenderer {
 public:
-    explicit ScreenRenderer(Surface& s):clock_(s),weather_(clock_),faces_(clock_),logo_(clock_){}
+    explicit ScreenRenderer(Surface& s):clock_(s),weather_(clock_),faces_(clock_),logo_(clock_),silence_(clock_){}
     void render(const DisplayData& d,const WeatherView& w,const char* city,Screen preferred,bool night,LocalHour hour,bool allowAlertOverride=false){
         const Screen screen=preferred==Screen::Warning?Screen::Warning:normalScreen(preferred);
-        if(screen!=previous_){clock_.invalidate();weather_.invalidate();faces_.invalidate();logo_.invalidate();previous_=screen;}
+        if(screen!=previous_){clock_.invalidate();weather_.invalidate();faces_.invalidate();logo_.invalidate();silence_.invalidate();previous_=screen;}
         DisplayData data=d;
         data.weatherKnown=w.known;data.weatherFresh=w.fresh;data.temperature=w.sample.temperature;
         data.icon=weatherIcon(w.sample.sky,w.sample.day);
         if(screen==Screen::CollegeLogo)logo_.render(data,night,allowAlertOverride);
+        else if(screen==Screen::Silence)silence_.render(data,night,allowAlertOverride);
         else if(screen==Screen::Weather)weather_.render(data,w,city,night,hour,allowAlertOverride);
         else if(screen==Screen::Analog||screen==Screen::Modular)faces_.render(data,screen,night);
         else clock_.render(data,night,screen==Screen::Warning);
     }
-private:DisplayRenderer clock_;WeatherRenderer weather_;FaceRenderer faces_;CollegeLogoRenderer logo_;Screen previous_=Screen::Clock;
+private:DisplayRenderer clock_;WeatherRenderer weather_;FaceRenderer faces_;CollegeLogoRenderer logo_;SilenceRenderer silence_;Screen previous_=Screen::Clock;
 };
 } // namespace geekdesk
