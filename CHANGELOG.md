@@ -1,9 +1,9 @@
-Warning: truncated output (original token count: 12082)
+Warning: truncated output (original token count: 12091)
 Total output lines: 207
 
 # Журнал змін
 
-**Stage 8C.24 — помітна айдентика й доступні локальні екрани.** Знак коледжу на Головній збільшено з 22 до 32 px; актуальний повноекранний рендер додано до read-only галереї LocalAdmin як автоматичну заставку. Діагностика підтримує системні світлу/темну палітри, збільшений текст, 44 px кнопку, семантичні пари назва/значення та high-contrast/forced-colors режими. Native і UBSan: 557/557; PNG і LittleFS staging тести: 3/3 кожні; JS обох сторінок синтаксично перевірено. ESP8266 target build PASS: firmware 635 360 Б, app slot 631 211/1 044 464 Б, IRAM 28 915/32 768 Б, static DRAM 45 456 Б; LittleFS readback 11/11. Gate=0; C24 не встановлено; `HTTPClient::GET()` лишається синхронним. [Звіт](STAGE-8C.24-REPORT.md).
+**Stage 8C.24 — помітна айдентика й доступні локальні екрани.** Знак коледжу на Головній збільшено з 22 до 32 px; актуальний повноекранний рендер додано до read-only галереї LocalAdmin як автоматичну заставку. Діагностика підтримує системні світлу/темну палітри, збільшений текст, 44 px кнопку, семантичні пари назва/значення та high-contrast/forced-colors режими. Native і UBSan: 557/557; PNG і LittleFS staging тести: 3/3 кожні; ізоляція PlatformIO: 2/2; JS обох сторінок синтаксично перевірено. ESP8266 target build PASS: firmware 635 360 Б, app slot 631 211/1 044 464 Б, IRAM 28 915/32 768 Б, static DRAM 45 456 Б; LittleFS readback 11/11. Gate=0; C24 не встановлено; `HTTPClient::GET()` лишається синхронним. [Звіт](STAGE-8C.24-REPORT.md).
 
 **Stage 8C.23 — спільна fail-closed політика HTTP-відповідей.** Alerts.in.ua та Open-Meteo використовують один перевірюваний C++ helper для HTTP status, `Content-Length`, close-delimited і chunked фреймування, `Content-Encoding`, розміру тіла та `Age`. Додано 27 native checks; повні native і UBSan набори пройшли по 555 перевірок, ESP8266 target build і LittleFS readback 10/10 пройшли. Встановлений алгоритм опитування, TLS і fail-closed відбій не змінені. Синхронний `HTTPClient::GET()` лишається блокуючим. Gate=0, плату не змінювали.
 
@@ -38,7 +38,32 @@ Total output lines: 207
 **Stage 8C.10 — історичний Open-Meteo MFLN handshake fix, замінений Stage 8C.12.** Погодний HTTP запит перейшов на HTTP/1.1 keep-alive, щоб перевірити `getMFLNStatus()` до від’єднання TLS клієнта. Пізніше live Open-Meteo відповів chunked; Stage 8C.12 прийняв обмежене тіло, декодував прогноз і перевірив його на ESP8266. [Звіт 8C.10](STAGE-8C.10-REPORT.md), [поточний звіт](STAGE-8C.12-REPORT.md).
 
 
-**Stage 8C.5 — SOURCE NOT APPROVED.** Приватний first-install Loader та Unified Recovery із підписаним firmware-only OTA; публічні профілі лишаються заблокованими. Нова локальна компіляція: `python3 tools/first_install.py build --factory-zip PATH`. Фізичні дії лише окремо після перевірки build і прийняття ризику Wi-Fi-only. [Звіт](STAGE-8C.5-REPORT.md). Попередні записи ни…6082 tokens truncated…ore та додано ідемпотентний timeout shim для ESP8266 Arduino Core 3.1.2: абсолютний бюджет DNS/TCP/TLS handshake, forwarding `setTimeout()` до TLS-контексту й TCP socket, загальний дедлайн задачі через TLS handshake та HTTP I/O. Кожен блокувальний socket-виклик обмежено мінімумом із stream timeout та залишку активних дедлайнів; перевірка сертифікатів не послаблюється.
+**Stage 8C.5 — SOURCE NOT APPROVED.** Приватний first-install Loader та Unified Recovery із підписаним firmware-only OTA; публічні профілі лишаються заблокованими. Нова локальна компіляція: `python3 tools/first_install.py build --factory-zip PATH`. Фізичні дії лише окремо після перевірки build і прийняття ризику Wi-Fi-only. [Звіт](STAGE-8C.5-REPORT.md). Попередні записи нижче історичні.
+
+
+**Stage 8C.3 — поточний SOURCE NOT APPROVED (partial).** Блокова сесія інсталяції та повернення до pinned factory image, повторний readback, RTC copy adapter; усі шість маршрутів запису заблоковано незмінним gate=0. Host rehearsal лише офлайн; actual sender/browser installer не завершено. Build-only `python3 tools/build_wifi_only.py --factory-zip PATH`. [Звіт](STAGE-8C.3-REPORT.md).
+
+**Stage 8C.2 — поточний SOURCE NOT APPROVED (partial).** DIO / 4 MiB / 40 MHz, pinned offline factory ZIP, оцінка переходу 4M3M→4M1M, авторизований read-only post-Loader export кандидатної старої FS. Build-only `python3 tools/build_wireless_deployment.py --factory-zip PATH`. Target BLOCKED_TOOLCHAIN; physical write/activation та network write routes DISABLED. Повна передміграційна копія й незалежне відновлення відсутні. [Звіт](STAGE-8C.2-REPORT.md).
+
+**Stage 8B.7 — історичний SOURCE NOT APPROVED.** Product Design Review: аудит Faces, попереджень і вебпанелі; уточнений ритм Weather, композиція прогнозу, незалежне перемальовування модулів, mobile DOM/visual order і доступність довгого preview. Native/UBSan 563/563, Python 49+84, HTTP/DOM 58/58; 35 кадрів незмінні й 11 оновлені. Target BLOCKED_TOOLCHAIN. Build-only `python3 tools/build_product_review.py` з наявною Release Authority. [Звіт](STAGE-8B.7-REPORT.md), [галерея](design/preview.html). Фізичне встановлення заблоковано.
+
+**Stage 8B.6 — історичний SOURCE NOT APPROVED.** Personalization: чотири Faces, основний та нічн…5091 tokens truncated…ресійні тести планувальника і рендерера.
+- Транспорт, токен, повний каталог, firmware build та апаратна перевірка залишаються відкритими. Не для прошивання.
+
+## Stage 6 — Control Center (2026-11-28)
+- Додано SettingsCore, перевірку UTF-8 та діапазонів, нічний розклад, ревізії й контракт атомарного сховища.
+- Додано локальний Apple Settings-подібний вебінтерфейс українською та host-only демосервер, валідацію C++, сесію, CSRF, контроль Origin/Host, ліміти запитів.
+- Додано попередній перегляд наявних RGB565-рендерів, світлу/темну тему, мобільну адаптацію.
+- Неперевірене місто UID 564 недоступне для моніторингу; жодного автоматичного fallback до області.
+- 41 нова нативна перевірка; 20 окремих HTTP/офлайн DOM перевірок. Апаратні дії залишаються заблокованими.
+
+## Stage 7A — 2026-11-28
+- Створено PlatformIO-кандидат, об’єднано ядра через Runtime, додано NTP/TZ, TFT/PWM, TLS і HTTP-кандидат, читання LittleFS.
+- Виправлено свіжість погодного кешу після короткого перепідключення, додано вимкнення моніторингу без помилкового відбою.
+- 43 нові нативні перевірки, включно з DST; цільова компіляція заблокована. Не для встановлення.
+
+## Stage 7B — Firmware Integration Candidate (2026-11-28)
+- Встановлено ізольований PlatformIO Core та додано ідемпотентний timeout shim для ESP8266 Arduino Core 3.1.2: абсолютний бюджет DNS/TCP/TLS handshake, forwarding `setTimeout()` до TLS-контексту й TCP socket, загальний дедлайн задачі через TLS handshake та HTTP I/O. Кожен блокувальний socket-виклик обмежено мінімумом із stream timeout та залишку активних дедлайнів; перевірка сертифікатів не послаблюється.
 - Інтегровано LittleFS зі збереженням версійованих налаштувань у двох CRC32-слотах та відновленням із другого валідного запису; автоформатування вимкнене.
 - Додано HTTPS/TLS 1.2 локальну панель з авторизацією, CSRF, перевіркою Origin, обмеженими запитами й без маршрутів OTA/завантаження файлів.
 - Обмежено Host локальної панелі поточною IPv4 адресою пристрою та нормалізовано порт 443, щоб відхиляти сторонні DNS-імена та DNS rebinding.

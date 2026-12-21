@@ -41,6 +41,12 @@ def main() -> int:
     if source == target or source in target.parents:
         print("BLOCKED: isolated PlatformIO core must not be the global source directory.", file=sys.stderr)
         return 2
+    if not all((source / name).is_dir() for name in ("platforms", "packages")):
+        target.mkdir(parents=True, exist_ok=True)
+        for name in ("platforms", "packages"):
+            (target / name).mkdir(exist_ok=True)
+        print(f"PASS: prepared fresh project-local PlatformIO core at {target}")
+        return 0
     fingerprint = source_fingerprint()
     marker = target / ".source-platformio-snapshot.sha256"
     if marker.is_file() and marker.read_text(encoding="ascii").strip() == fingerprint and all(

@@ -1,9 +1,9 @@
-Warning: truncated output (original token count: 11526)
+Warning: truncated output (original token count: 11539)
 Total output lines: 189
 
 # Журнал QA
 
-**Stage 8C.24 — помітна айдентика й доступні локальні екрани.** Знак коледжу на Головній збільшено з 22 до 32 px; актуальний повноекранний рендер додано до read-only галереї LocalAdmin як автоматичну заставку. Діагностика підтримує системні світлу/темну палітри, збільшений текст, 44 px кнопку, семантичні пари назва/значення та high-contrast/forced-colors режими. Native і UBSan: 557/557; PNG і LittleFS staging тести: 3/3 кожні; JS обох сторінок синтаксично перевірено. ESP8266 target build PASS: firmware 635 360 Б, app slot 631 211/1 044 464 Б, IRAM 28 915/32 768 Б, static DRAM 45 456/81 920 Б; LittleFS readback 11/11. Gate=0; C24 не встановлено; `HTTPClient::GET()` лишається синхронним. [Звіт](STAGE-8C.24-REPORT.md).
+**Stage 8C.24 — помітна айдентика й доступні локальні екрани.** Знак коледжу на Головній збільшено з 22 до 32 px; актуальний повноекранний рендер додано до read-only галереї LocalAdmin як автоматичну заставку. Діагностика підтримує системні світлу/темну палітри, збільшений текст, 44 px кнопку, семантичні пари назва/значення та high-contrast/forced-colors режими. Native і UBSan: 557/557; PNG і LittleFS staging тести: 3/3 кожні; тести ізольованого PlatformIO: 2/2; JS обох сторінок синтаксично перевірено. ESP8266 target build PASS: firmware 635 360 Б, app slot 631 211/1 044 464 Б, IRAM 28 915/32 768 Б, static DRAM 45 456/81 920 Б; LittleFS readback 11/11. Gate=0; C24 не встановлено; `HTTPClient::GET()` лишається синхронним. [Звіт](STAGE-8C.24-REPORT.md).
 
 **Stage 8C.23 — HTTP response policy, native/UBSan/target PASS.** Додано 27 native cases і спільну політику HTTP status, Content-Length, close-delimited, chunked, identity encoding, межі тіла та Age для Alerts.in.ua/Open-Meteo. Повні `./run-native-tests.sh` і `./run-ubsan-tests.sh`: 555/555 кожний. ESP8266 firmware 634 544 Б, SHA-256 `6296f171fbbd532e38f1c82c74030e95b2dc671b637b62786aa17eea9e864b7a`; app slot 630 387/1 044 464 Б; IRAM 28 915/32 768 Б; static DRAM 45 440 Б + 56 Б `.noinit`; LittleFS readback 10/10, SHA-256 `8fd0b2f67fee078846966d352ab595fe974b3537185f0b95590846940eb449e8`. Gate=0; плата не змінювалась. `HTTPClient::GET()` лишається синхронним. [Звіт](STAGE-8C.23-REPORT.md).
 
@@ -41,7 +41,27 @@ Total output lines: 189
 
 **Stage 8C.2 — поточний SOURCE NOT APPROVED (partial).** DIO / 4 MiB / 40 MHz, pinned offline factory ZIP, оцінка переходу 4M3M→4M1M, авторизований read-only post-Loader export кандидатної старої FS. Build-only `python3 tools/build_wireless_deployment.py --factory-zip PATH`. Target BLOCKED_TOOLCHAIN; physical write/activation та network write routes DISABLED. Повна передміграційна копія й незалежне відновлення відсутні. [Звіт](STAGE-8C.2-REPORT.md).
 
-**Stage 8B.7 — історичний SOURCE NOT APPROVED.** Product Design Review: уточнено ритм Weather, навігацію Faces, незалежне перемальовування модулів, mobile DOM/visual order і доступність довгого preview. Native/UBSan 563/563, Python 49+84, HTTP/DOM 58/58; …5526 tokens truncated…області ще не підтверджений.
+**Stage 8B.7 — історичний SOURCE NOT APPROVED.** Product Design Review: уточнено ритм Weather, навігацію Faces, незалежне перемальовування модулів, mobile DOM/visual order і доступність довгого preview. Native/UBSan 563/563, Python 49+84, HTTP/DOM 58/58; 35 кадрів незмінні й 11 оновлені. Target BLOCKED_TOOLCHAIN. Build-only `python3 tools/build_product_review.py` з наявною Release Authority. [Звіт](STAGE-8B.7-REPORT.md), [галерея](design/preview.html). Фізичне встановлення заблоковано.
+
+**Stage 8B.6 — історичний SOURCE NOT APPROVED.** Personalization: чотири Faces, основний та нічний вибір, ротація 2/4, GDS7/v2 із читанням v1, спільний Web Control Center. Native/UBSan 543, Python 49+84, HTTP/DOM 54/54, 36 незмінних + 10 нових кадрів. Target BLOCKED_TOOLCHAIN. Build-only `python3 tools/build_personalization.py`. [Звіт](STAGE-8B.6-REPORT.md), [галерея](design/preview.html). Фізичне встановлення заблоковано.
+
+
+**Stage 8B.5 — історичний SOURCE NOT APPROVED.** Web Control Center: адаптивна macOS-inspired навігація, каталог прев’ю Digital/Weather, ніч/тривоги, незалежний знімок стану, контроль незбережених змін, збереження чернетки при конфлікті. Native/UBSan PASS, Python 49+84, HTTP/DOM 44/44. Target BLOCKED_TOOLCHAIN. Build-only `python3 tools/build_control_center.py` із наявною Release Authority. [Звіт](STAGE-8B.5-REPORT.md), [галерея](design/preview.html). 8B.6 — Personalization (Analog/Modular і реальний вибір Face). Фізичний запис заблоковано.
+
+**Stage 8B.4.1 — історичний SOURCE NOT APPROVED.** HomeView-inspired GeekDesk Faces: Digital/Weather, спільний renderer 10 погодних символів, температура Light 70 px, оригінальне поле атмосфери 3 721 Б і композиція прогнозу зі змішаним фоном…4539 tokens truncated…локальну збірку, size/buildfs та локальну валідацію; цілей запису в ньому немає.
+- `pio run -t clean` після повної збірки й наступний повторний target build дали однаковий firmware SHA-256; логи: `QA-target-stage7B-clean-ukrainealarm-2026-11-29.log` і `QA-target-stage7B-repeat-ukrainealarm-2026-11-29.log`.
+
+## Автоматизовані перевірки
+
+- 358/358 нативних C++11 перевірок пройшли з `-Wall -Wextra -Werror -pedantic` (`QA-native-stage7B-ukrainealarm-2026-11-29.log`). Сюди входять 77 UkraineAlarm decoder/service перевірок, 29 host fake-LittleFS перевірок, пріоритет попередження, partial rendering, persistence та runtime.
+- 358/358 перевірок пройшли під UBSan (`QA-ubsan-stage7B-ukrainealarm-2026-11-29.log`).
+- 28/28 Python unit-тестів пройшли (`QA-python-stage7B-ukrainealarm-2026-11-29.log`), зокрема mock-only UkraineAlarm HTTP/catalog перевірки, CA archive, LittleFS staging і factory-backup verifier.
+- 22/22 HTTP/offline DOM перевірки пройшли (`QA-web-stage7B-ukrainealarm-2026-11-29.log`). Вони не моделюють BearSSL або UI на ESP8266.
+- Live Open-Meteo відповідь пройшла host-декодер; це не тест TLS адаптера на платі.
+
+## UkraineAlarm live gate
+
+За рішенням користувача адаптер Alerts.in.ua замінений на UkraineAlarm API v3. Офіційний SDK описує `regionId` як рядок, `GET /api/v3/regions` як вкладений каталог `states`, а scoped alerts відповідь як список моделей `AlertRegionModel` із `activeAlerts`. Код підтримує обмежений непрозорий рядковий ID, але конкретний ID Запорізької області ще не підтверджений.
 
 Один read-only `GET /api/v3/regions` через прихований prompt завершився HTTP 403. Тіло відповіді не читалося й не передавалося декодеру; `/api/v3/alerts/{regionId}` не викликався. Причина 403 та валідність ключа невідомі. Ключ не записано до проєкту чи QA-журналу. Виробниче зіставлення лишається порожнім: опитування вимкнене, активність і відбій не підтверджуються, UI показує Unknown. Журнал: `QA-live-ukrainealarm-stage7B-2026-11-29.log`.
 

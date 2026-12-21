@@ -1,7 +1,13 @@
 #!/usr/bin/env sh
 set -eu
 cd "$(dirname "$0")"
-PIO=${PIO:-pio}
+if [ -n "${PIO:-}" ]; then
+  PIO=$PIO
+elif [ -x .pio/venv/bin/pio ]; then
+  PIO=.pio/venv/bin/pio
+else
+  PIO=pio
+fi
 if ! command -v "$PIO" >/dev/null 2>&1 && [ ! -x "$PIO" ]; then
   echo 'BLOCKED: install PlatformIO Core locally before compiling.' >&2
   exit 2

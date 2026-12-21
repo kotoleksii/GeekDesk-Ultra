@@ -18,9 +18,10 @@
 - Node `--check` успішно перевірив JavaScript `web/index.html` і вбудованої сторінки діагностики.
 - PNG повноекранного знака отриманий з нативного рендера: точна золота область 172×172 px на 240×240 полотні.
 - ESP8266 build-only пройшов на PlatformIO Core 6.2.0, espressif8266 4.2.1 та Arduino Core 3.1.2. Підготовка й пакети PlatformIO залишились у `.pio` проєкту.
+- `build-candidate.sh` автоматично знаходить `.pio/venv/bin/pio`; helper ізолює пакети у `.pio/platformio-core` і готує чистий локальний кеш, якщо global package cache відсутній. `python3 tests/test_prepare_isolated_platformio.py`: **2/2**; build повторно пройшов без `PIO` override.
 - Firmware: **635 360 Б**, SHA-256 `684b3c98d24757cbafaff3ff728f787293986116eb0f921a5ede59e73fe51f48`.
 - OTA application slot: **631 211 / 1 044 464 Б** (60.4%; 413 253 Б вільно). IRAM: **28 915 / 32 768 Б** (3 853 Б вільно). Static DRAM: **45 456 / 81 920 Б** (55.5%).
-- LittleFS: **1 024 000 / 1 024 000 Б**; readback усіх **11 файлів пройшов**. SHA-256 `d57fcb5a0db4c15dc2fe7118e460a3530eab1e37db92654ff77ff8cea0e77a26`. У ресурсах 167 CA roots (190 264 Б).
+- LittleFS: **1 024 000 / 1 024 000 Б**; readback усіх **11 файлів пройшов**. У ресурсах 167 CA roots (190 264 Б). Останній image SHA-256 `1bfb917ff7916db9a2df1aea2f609b75448bf6a8d27a4b7eefc3a7321c69e9ca`; повний image hash містить wall-clock timestamp кореня LittleFS і закономірно змінюється між збірками. Самі staged payload файли мають нормалізовані timestamps і перевірені byte-for-byte.
 - Source ZIP містить лише поточні вихідні файли та перевірний manifest; старі ZIP sidecar-и й сирі `QA-*.log` до нього більше не потрапляють.
 
 ## Блокер і межі

@@ -1,9 +1,9 @@
-Warning: truncated output (original token count: 9871)
+Warning: truncated output (original token count: 9860)
 Total output lines: 147
 
 # Дорожня карта
 
-**Stage 8C.24 — помітна айдентика й доступні локальні екрани.** Знак коледжу на Головній збільшено з 22 до 32 px; актуальний повноекранний рендер додано до read-only галереї LocalAdmin як автоматичну заставку. Діагностика підтримує системні світлу/темну палітри, збільшений текст, 44 px кнопку, семантичні пари назва/значення та high-contrast/forced-colors режими. Native і UBSan: 557/557; PNG і LittleFS staging тести: 3/3 кожні; JS обох сторінок синтаксично перевірено. ESP8266 target build PASS: firmware 635 360 Б, SHA-256 `684b3c98d24757cbafaff3ff728f787293986116eb0f921a5ede59e73fe51f48`, app slot 631 211/1 044 464 Б, IRAM 28 915/32 768 Б, static DRAM 45 456 Б; LittleFS readback 11/11, SHA-256 `d57fcb5a0db4c15dc2fe7118e460a3530eab1e37db92654ff77ff8cea0e77a26`. Gate=0; C24 не встановлено; транспорт `HTTPClient::GET()` лишається синхронним. [Звіт](STAGE-8C.24-REPORT.md).
+**Stage 8C.24 — помітна айдентика й доступні локальні екрани.** Знак коледжу на Головній збільшено з 22 до 32 px; актуальний повноекранний рендер додано до read-only галереї LocalAdmin як автоматичну заставку. Діагностика підтримує системні світлу/темну палітри, збільшений текст, 44 px кнопку, семантичні пари назва/значення та high-contrast/forced-colors режими. Native і UBSan: 557/557; PNG і LittleFS staging тести: 3/3 кожні; ізоляція PlatformIO: 2/2; JS обох сторінок синтаксично перевірено. ESP8266 target build PASS: firmware 635 360 Б, SHA-256 `684b3c98d24757cbafaff3ff728f787293986116eb0f921a5ede59e73fe51f48`, app slot 631 211/1 044 464 Б, IRAM 28 915/32 768 Б, static DRAM 45 456 Б; LittleFS readback 11/11. Gate=0; C24 не встановлено; транспорт `HTTPClient::GET()` лишається синхронним. [Звіт](STAGE-8C.24-REPORT.md).
 
 **Stage 8C.23 — єдина політика HTTP-відповідей.** Винесено й інтегровано перевірку HTTP 200, bounded Content-Length, close-delimited для Alerts.in.ua, chunked для Open-Meteo, `identity` encoding та `Age`. 27 нових native checks; full native/UBSan — 555/555 кожний. ESP8266 target build: 634 544 Б firmware, SHA-256 `6296f171fbbd532e38f1c82c74030e95b2dc671b637b62786aa17eea9e864b7a`, app slot 630 387/1 044 464 Б, IRAM 28 915/32 768 Б, static DRAM 45 440 Б + 56 Б `.noinit`; LittleFS readback 10/10. TLS, cadence і fail-closed semantics не змінювалися. `HTTPClient::GET()` лишається синхронним; фізичний пристрій не змінювали, gate=0. [Звіт](STAGE-8C.23-REPORT.md).
 
@@ -32,7 +32,25 @@ Total output lines: 147
 **Stage 8C.10 — історичний кандидат на діагностичне виправлення MFLN, замінений Stage 8C.12.** У 8C.12 цільова плата прийняла chunked прогноз після MFLN 4096; деталі — у [звіті 8C.10](STAGE-8C.10-REPORT.md) та [звіті 8C.12](STAGE-8C.12-REPORT.md).
 
 
-**Stage 8C.5 — SOURCE NOT APPROVED.** Приватний first-install Loader …3871 tokens truncated…х host-тестів пройдено; target build BLOCKED_TOOLCHAIN. Main W1 та Loader W3.1 runtime незмінні. Див. [звіт](STAGE-8A.W3.2-REPORT.md). Нижче — історичні записи.
+**Stage 8C.5 — SOURCE NOT APPROVED.** Приватний first-install Loader та Unified Recovery із підписаним firmware-only OTA; публічні профілі лишаються заблокованими. Нова локальна компіляція: `python3 tools/first_install.py build --factory-zip PATH`. Фізичні дії лише окремо після перевірки build і прийняття ризику Wi-Fi-only. [Звіт](STAGE-8C.5-REPORT.md). Попередні записи нижче історичні.
+
+
+**Stage 8C.3 — поточний SOURCE NOT APPROVED (partial).** Блокова сесія інсталяції та повернення до pinned factory image, повторний readback, RTC copy adapter; усі шість маршрутів запису заблоковано незмінним gate=0. Host rehearsal лише офлайн; actual sender/browser installer не завершено. Build-only `python3 tools/build_wifi_only.py --factory-zip PATH`. [Звіт](STAGE-8C.3-REPORT.md).
+
+**Stage 8C.2 — поточний SOURCE NOT APPROVED (partial).** DIO / 4 MiB / 40 MHz, pinned offline factory ZIP, оцінка переходу 4M3M→4M1M, авторизований read-only post-Loader export кандидатної старої FS. Build-only `python3 tools/build_wireless_deployment.py --factory-zip PATH`. Target BLOCKED_TOOLCHAIN; physical write/activation та network write routes DISABLED. Повна передміграційна копія й незалежне відновлення відсутні. [Звіт](STAGE-8C.2-REPORT.md).
+
+**Stage 8B.7 — історичний SOURCE NOT APPROVED.** Product Design Review: уточнено ритм Weather, навігацію Faces, незалежне перемальовування модулів, mobile DOM/visual order і доступність довгого preview. Native/UBSan 563/563, Python 49+84, HTTP/DOM 58/58; 35 кадрів незмінні й 11 оновлені. Target BLOCKED_TOOLCHAIN. Build-only `python3 tools/build_product_review.py` з ная…2860 tokens truncated…4 Б, Loader 282928 Б) — історичні дані; W4.2 target BLOCKED_TOOLCHAIN. Компіляція: `python3 tools/build_wifi_recovery.py`, очікуваний `BOOT_HEALTH_BUILD_PASS`. Запис Flash/OTA заблоковано. Див. [звіт W4.2](STAGE-8A.W4.2-REPORT.md). Нижче — історичні записи.
+
+**Stage 8A.W4.1 — історичний SOURCE NOT APPROVED.** Приватний Recovery Core до GPIO/LittleFS, AP та авторизований RAM-only Wi-Fi trial; нормальний профіль hardware-gated. W3.4 Mac build PASS (Loader 282928 Б). W4.1 target BLOCKED_TOOLCHAIN; запис Flash/OTA не реалізовано. Команда: `python3 tools/build_wifi_recovery.py`. Див. [звіт W4.1](STAGE-8A.W4.1-REPORT.md). Нижче історичні записи.
+
+
+**Stage 8A.W3.4 — історичний SOURCE NOT APPROVED.** Парний manifest v2, LittleFS dry-run admission, candidate staging layout, host-only sector-copy simulation. W3.3 Mac build PASS (282448 Б Loader); W3.4 target BLOCKED_TOOLCHAIN. Flash write, activation та реальне wireless deployment заблоковані. Main W1 незмінний, hardware gate 0. Див. [звіт W3.4](STAGE-8A.W3.4-REPORT.md). Нижче історичні записи.
+
+
+**Stage 8A.W3.3 — актуальний source candidate, NOT APPROVED.** RAM-only image admission; локальний RSA-підпис маніфесту та pin SHA-256, без запису Flash. Main W1 незмінний. 77 нових Native/UBSan checks кожний, 13 нових Python tests. Цільова компіляція W3.3 BLOCKED_TOOLCHAIN; потрібна збірка на Mac через `python3 tools/build_wifi_admission.py`. Див. [звіт](STAGE-8A.W3.3-REPORT.md). Нижче — історичні записи.
+
+
+**Stage 8A.W3.2 — історичний source candidate, NOT APPROVED.** Build-only wrapper підготовлено, 12 нових host-тестів пройдено; target build BLOCKED_TOOLCHAIN. Main W1 та Loader W3.1 runtime незмінні. Див. [звіт](STAGE-8A.W3.2-REPORT.md). Нижче — історичні записи.
 
 
 **Stage 8A.W3.1: окремий діагностичний ESP8266 Loader у `migration-loader/`, приватний AP і read-only status; запис/OTA не реалізовано. SOURCE NOT APPROVED; main W1 / hardware gate 0. Див. [звіт](STAGE-8A.W3.1-REPORT.md).**
