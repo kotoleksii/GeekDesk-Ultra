@@ -79,6 +79,7 @@ public:
     void handle() {
         if (!active_ || WiFi.status() != WL_CONNECTED || ESP.getFreeHeap() < 24000 ||
             ESP.getMaxFreeBlockSize() < 12000) return;
+        const uint32_t transactionStarted=millis();
         transactionDeadline_ = millis() + maximumTransactionMs;
         BearSSL::WiFiClientSecure client = server_.accept();
         if (!client) return;
@@ -94,15 +95,29 @@ public:
         request_ = Request{};
         SensitiveBytes wipeBody(request_.body, sizeof(request_.body));
         SensitiveBytes wipeCsrf(request_.csrf, sizeof(request_.csrf));
-        if (!readRequest(client)) { client.clearRequestTimeout(); client.stop(1); return; }
+        const uint32_t requestStarted=millis();
+        if (!readRequest(client)) {
+            if(!std::strcmp(request_.method,"POST")&&!std::strcmp(request_.path,"/api/settings"))
+                Serial.printf("LocalAdmin POST settings: request rejected after %lu ms\n",static_cast<unsigned long>(millis()-requestStarted));
+            client.clearRequestTimeout(); client.stop(1); return;
+        }
+        const bool settingsPost=!std::strcmp(request_.method,"POST")&&!std::strcmp(request_.path,"/api/settings");
+        responseStatus_=0;responseBytes_=0;responseWriteComplete_=true;
+        const uint32_t dispatchStarted=millis();
         dispatch(client);
+        if(settingsPost)Serial.printf("LocalAdmin POST settings response: status=%u bytes=%lu complete=%u dispatch=%lu ms\n",
+            unsigned(responseStatus_),static_cast<unsigned long>(responseBytes_),unsigned(responseWriteComplete_),
+            static_cast<unsigned long>(millis()-dispatchStarted));
         uint32_t wait = remainingMs();
         if (wait > 1000) wait = 1000;
         client.clearRequestTimeout();
         const uint32_t closeBudget=wait?wait:1;
         client.setTimeout(closeBudget);
         // stop() performs its own bounded flush; a separate flush here doubles ACK wait time.
+        const uint32_t closeStarted=millis();
         client.stop(closeBudget);
+        if(settingsPost)Serial.printf("LocalAdmin POST settings close: %lu ms total=%lu ms\n",
+            static_cast<unsigned long>(millis()-closeStarted),static_cast<unsigned long>(millis()-transactionStarted));
     }
 
 private:
@@ -294,12 +309,14 @@ private:
         size_t sent = 0; const uint32_t deadline = millis() + 1200;
         while (sent < length && !expired(deadline, millis()) && !expired(transactionDeadline_, millis())) {
             const size_t n = client.write(bytes + sent, length - sent);
-            if (n) sent += n; else delay(1);
+            if (n) {sent += n;responseBytes_+=uint32_t(n);} else delay(1);
         }
+        if(sent!=length)responseWriteComplete_=false;
         return sent == length;
     }
 
     bool headers(BearSSL::WiFiClientSecure& client, int status, const char* mime, size_t length) {
+        responseStatus_=uint16_t(status);
         char output[768];
         SensitiveBytes wipeOutput(output, sizeof(output));
         const int n = std::snprintf(output, sizeof(output),
@@ -378,7 +395,7 @@ private:
         const ClockReading time = runtime_.time();
         const View alert = runtime_.alertView();
         document["device"] = "GeekMagic SmallTV Ultra";
-        document["firmware"] = "Кандидат Stage 8C.17";
+        document["firmware"] = "Кандидат Stage 8C.18";
         const bool online = WiFi.status() == WL_CONNECTED;
         document["wifi"] = online;
         document["wifiDisconnectsObserved"] = wifi_.disconnects();
@@ -507,6 +524,9 @@ private:
     Request request_{};
     char csrfToken_[33]{};
     uint32_t transactionDeadline_ = 0;
+    uint32_t responseBytes_=0;
+    uint16_t responseStatus_=0;
+    bool responseWriteComplete_=true;
     bool active_ = false;
     StartError startError_ = StartError::None;
 };
