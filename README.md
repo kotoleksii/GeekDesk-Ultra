@@ -1,6 +1,8 @@
-# GeekDesk Ultra — Stage 8C.26 bounded LocalAdmin requests
+# GeekDesk Ultra — Stage 8C.27 live LocalAdmin status
 
-**Stage 8C.26 — bounded LocalAdmin requests.** Browser requests for settings and diagnostics stop after 8 seconds, release loading states, explain the connection timeout and keep the existing retry path available. HTTPS, CSRF, manual diagnostics refresh, upstream TLS deadlines and HomeView cadence are unchanged. Native/UBSan and ESP8266 target build results are recorded in the [report](STAGE-8C.26-REPORT.md). Hardware gate remains 0; no Flash writes or physical acceptance are claimed.
+**Stage 8C.27 — live LocalAdmin status.** The device status panel refreshes every 60 seconds while the page is visible, refreshes immediately when the user returns, and pauses requests in a hidden tab. Automatic updates stay quiet for screen readers. Existing 8-second request bounds and manual refresh remain. Native/UBSan and ESP8266 target build results are recorded in the [report](STAGE-8C.27-REPORT.md). Hardware gate remains 0; no Flash writes or physical acceptance are claimed.
+
+**Stage 8C.26 — bounded LocalAdmin requests.** Browser requests for settings and diagnostics stop after 8 seconds, release loading states, explain the connection timeout and keep the existing retry path available. HTTPS, CSRF, manual diagnostics refresh, upstream TLS deadlines and HomeView cadence are unchanged. [Report](STAGE-8C.26-REPORT.md).
 
 **Stage 8C.24 — visible college identity and accessible local screens.** The Home signature is 32 px; the native full-screen college render is available as an automatic-saver preview in LocalAdmin. Diagnostics follows system light/dark, larger text, a 44 px touch target, semantic name/value pairs, high contrast and forced colors. [Report](STAGE-8C.24-REPORT.md).
 

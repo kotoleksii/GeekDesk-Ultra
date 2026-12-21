@@ -24,10 +24,11 @@
 
 'use strict';
 const $=id=>document.getElementById(id);
-let csrf='',saved=null,rev=0,screen='clock',busy=false,statusGeneration=0,lastWarning=false;
+let csrf='',saved=null,rev=0,screen='clock',busy=false,statusGeneration=0,statusRefreshTimer=0,lastWarning=false;
 const fields=['city','latitude','longitude','territory','dayBrightness','nightBrightness','nightEnabled','nightStart','nightEnd','rotate','rotationSeconds','face','nightFace','rotationSet'];
 const paths={analog:'/assets/analog.png',modular:'/assets/modular.png',clock:'/assets/clock.png',weather:'/assets/weather-day.png',college:'/assets/college-logo.png',night:'/assets/night.png',alert:'/assets/alert.png',yellow:'/assets/alert-yellow.png',red:'/assets/alert-red.png'};
 const requestTimeoutMs=8000;
+const statusRefreshIntervalMs=60000;
 const timeString=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const minutes=t=>{const a=t.split(':').map(Number);return a[0]*60+a[1]};
 async function api(path,method='GET',body){
@@ -42,14 +43,16 @@ async function api(path,method='GET',body){
     throw error;
   }finally{window.clearTimeout(timer)}
 }
-function show(data){saved=data.settings;rev=data.revision;csrf=data.csrf||csrf;fill(saved);$('revision').textContent=rev;$('loading').hidden=true;$('app').hidden=false;refreshStatus()}
+function show(data){saved=data.settings;rev=data.revision;csrf=data.csrf||csrf;fill(saved);$('revision').textContent=rev;$('loading').hidden=true;$('app').hidden=false;refreshStatus();scheduleStatusRefresh()}
 function alertStatusText(a){return a.fresh?(a.state==='clear'&&!a.warning?'Відбій підтверджено':a.warning?((a.retained?'Тривога · стан уточнюється':a.level==='red'?'Червоний рівень':a.level==='yellow'?'Жовтий рівень':a.state==='preliminary'?'Попередня загроза':'Тривога · рівень невідомий')+(a.state==='partial'&&!a.retained?' · окремі райони / громади':'')):'Стан невідомий'):a.warning?'Тривога · дані неактуальні':'Стан невідомий'}
 function durationText(ms){if(!Number.isFinite(ms)||ms<0)return 'Недоступно';return ms>=1000?(ms/1000).toFixed(1)+' с':Math.round(ms)+' мс'}
 function timingText(values){if(!Array.isArray(values)||values.length!==5||!values.every(Number.isFinite))return 'Ще немає виміру';const [get,body,close,total,age]=values;const recent=age<2000?'щойно':Math.floor(age/1000)+' с тому';return 'GET '+durationText(get)+' · тіло '+durationText(body)+' · закриття '+durationText(close)+' · разом '+durationText(total)+' · '+recent}
 function maximumText(ms){return Number.isFinite(ms)&&ms>0?durationText(ms):'Ще немає виміру'}
 function updatePerformance(p){const map=[['maxDrawGapMs','drawGapStatus'],['maxAlertCycleMs','alertCycleStatus'],['maxWeatherCycleMs','weatherCycleStatus'],['maxAdminCycleMs','adminCycleStatus']];for(const [key,id] of map)$(id).textContent=maximumText(p&&p[key]);$('alertsTimingStatus').textContent=timingText(p&&p.alerts);$('weatherTimingStatus').textContent=timingText(p&&p.weather)}
-async function refreshStatus(){
+async function refreshStatus(automatic=false){
+  if(automatic&&$('refresh').disabled)return;
   const generation=++statusGeneration;
+  $('statusTimestamp').setAttribute('aria-live',automatic?'off':'polite');
   $('refresh').disabled=true;
   $('sourceStatus').textContent=lastWarning?'Тривога · стан уточнюється':'Стан невідомий · перевірка';
   $('statusTimestamp').textContent='Перевірка…';
@@ -69,6 +72,16 @@ async function refreshStatus(){
     $('sourceStatus').textContent=lastWarning?'Тривога · дані неактуальні':'Стан невідомий';$('statusTimestamp').textContent='Не вдалося оновити';
   }finally{if(generation===statusGeneration)$('refresh').disabled=false}
 }
+function scheduleStatusRefresh(){
+  if(statusRefreshTimer)window.clearTimeout(statusRefreshTimer);
+  statusRefreshTimer=0;
+  if(document.hidden)return;
+  statusRefreshTimer=window.setTimeout(async()=>{
+    statusRefreshTimer=0;
+    if(!document.hidden)await refreshStatus(true);
+    scheduleStatusRefresh();
+  },statusRefreshIntervalMs);
+}
 function fill(s){for(const k of fields){const e=$(k);if(e.type==='checkbox')e.checked=s[k];else if(k==='latitude'||k==='longitude')e.value=s[k]/1000000;else if(e.type==='time')e.value=timeString(s[k]);else e.value=s[k]}preview()}
 function collect(){const s={};for(const k of fields){const e=$(k);s[k]=e.type==='checkbox'?e.checked:k==='city'?e.value:e.type==='time'?minutes(e.value):k==='latitude'||k==='longitude'?Math.round(Number(e.value)*1000000):Number(e.value)}return s}
 function dirty(){if(saved===null)return false;const current=collect();return fields.some(k=>!$(k).validity.valid||current[k]!==saved[k])}
@@ -84,10 +97,11 @@ function preview(){
 }
 for(const b of document.querySelectorAll('[data-screen]'))b.onclick=()=>{screen=b.dataset.screen;preview()};
 for(const a of document.querySelectorAll('.nav a'))a.addEventListener('click',()=>{for(const link of document.querySelectorAll('.nav a'))link.removeAttribute('aria-current');a.setAttribute('aria-current','true')});
-$('alertPreviewLevel').addEventListener('change',preview);$('settings').addEventListener('input',()=>{$('status').textContent='';preview()});$('refresh').onclick=refreshStatus;
+$('alertPreviewLevel').addEventListener('change',preview);$('settings').addEventListener('input',()=>{$('status').textContent='';preview()});$('refresh').onclick=()=>refreshStatus(false);
 $('settings').onsubmit=async e=>{e.preventDefault();if(busy||!dirty())return;const settings=collect(),revision=rev;busy=true;syncActions();try{show(await api('settings','POST',{settings,revision}));$('status').textContent='Налаштування збережено.'}catch(err){$('status').textContent=err.message}finally{busy=false;syncActions()}};
 $('reset').onclick=()=>{if(!busy&&saved){fill(saved);$('status').textContent='Зміни скасовано.'}};
 async function loadSettings(){ $('retryLoad').hidden=true;$('loadStatus').textContent='Завантаження налаштувань…';try{show(await api('settings'))}catch(err){$('loadStatus').textContent=err.message;$('retryLoad').hidden=false} }
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(statusRefreshTimer)window.clearTimeout(statusRefreshTimer);statusRefreshTimer=0;return}refreshStatus();scheduleStatusRefresh()});
 $('retryLoad').onclick=loadSettings;
 loadSettings();
 </script></body></html>
