@@ -28,7 +28,7 @@ constexpr int alertIconSize=48,alertIconTop=18,alertTitleBaseline=91,alertSubtit
 constexpr int alertFreshnessBaseline=139,alertScopeBaseline=157,alertActionBaseline=184;
 constexpr int alertTerritoryTop=193,alertTerritoryBaseline=209,alertTimeTop=215,alertTimeBaseline=232;
 constexpr Pixel black=0,foreground=rgb(255,255,255),muted=rgb(161,161,166);
-constexpr Pixel nightForeground=rgb(211,64,69),nightMuted=rgb(181,76,80);
+constexpr Pixel nightForeground=rgb(232,238,247),nightMuted=rgb(174,190,212);
 constexpr Pixel critical=rgb(255,69,58),caution=rgb(255,193,92);
 constexpr Pixel alertPill=rgb(49,19,24),alertPillNight=rgb(35,16,20);
 constexpr Pixel alertPillYellow=rgb(48,40,14),alertPillYellowNight=rgb(35,29,12);
@@ -45,7 +45,7 @@ constexpr Pixel weatherCardTint=rgb(10,19,32);
 constexpr unsigned weatherCardAlpha=6; // 4-bit opacity over the atmospheric field.
 constexpr Pixel weatherFooter=rgb(12,26,44);
 constexpr Pixel collegeNavy=rgb(0,35,94),collegeGold=rgb(255,182,0);
-constexpr Pixel collegeNightNavy=rgb(0,15,42),collegeNightGold=rgb(164,119,23);
+constexpr Pixel collegeNightNavy=rgb(0,15,42),collegeNightGold=rgb(208,164,58);
 constexpr int collegeLogoCanvasSide=240,collegeLogoBadgeX=203,collegeLogoBadgeY=6,collegeLogoBadgeSide=28;
 constexpr int collegeAlertPillX=18,collegeAlertPillY=220,collegeAlertPillWidth=204,collegeAlertPillHeight=18,collegeAlertBaseline=233;
 constexpr Pixel text(bool night){return night?nightForeground:foreground;}

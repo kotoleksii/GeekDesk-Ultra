@@ -1,8 +1,10 @@
-# GeekDesk Ultra — Stage 8C.31 виправлення статусу LocalAdmin
+# GeekDesk Ultra — Stage 8C.32 фірмовий фон HomeView
 
-**Stage 8C.31 — виправлення `/api/status`.** C29 лишається на пристрої. Після TLS-підключення GET `/api/status` не повернув HTTP і UART зафіксував Soft WDT reset. Host-перевірка повторила максимальний status payload: документ на 1024 байти переповнюється; фактичний worst-case JSON потребує 1184 байти внутрішньої пам’яті та 719 байтів тіла. C31 збільшує документ до 1408 байтів, залишає запас для JSON, зменшує заголовок до перевірених 512 байтів і використовує просту фіксовану відповідь при переповненні. Це виправляє відтворений дефект розміру, але не доводить, що він був єдиною причиною watchdog reset. Native/UBSan і публічна target build пройшли; публічний gate лишається 0. C31 не встановлений. [QA](QA.md) · [звіт](STAGE-8C.31-REPORT.md).
+# Stage 8C.32 — фірмовий фон Головної
 
-До production залишаються фізична перевірка C31 та `/api/status`, успішний valid-CSRF save, 200-секундний цикл екранів, TFT CS, перевірене відновлення і тривалий soak. Синхронний upstream TLS/HTTP і пауза малювання до ~5,3 с також лишаються відкритими.
+HomeView now uses the college brand navy `#00235E` for its full-screen canvas in day and night modes. Night text and the college mark use a subdued cool palette with measured contrast above 4.5:1; the full-screen warning remains black. The Stage 8C.32 public gate-0 target build passes, but C32 has not been installed. C31 firmware was installed with separate authorization and readback verification; Alerts.in.ua and Open-Meteo both returned accepted data, while a Soft WDT reset was also observed in the synchronous TLS path. [QA](QA.md) · [report](STAGE-8C.32-REPORT.md).
+
+Production remains blocked by the observed watchdog reset during upstream TLS, unverified C31 `/api/status` and valid-CSRF settings save, missing on-device confirmation of the 200-second HomeView rotation and C32 color, unconfirmed TFT CS, untested recovery, and a long soak. The public hardware gate remains 0.
 
 **Stage 8C.29 — LocalAdmin request lifecycle.** A pending device-status request is cancelled when its tab is hidden or a newer foreground refresh starts; `/api/status` reports the C29 candidate label. With the user's separate authorization, private C29 gate=1 firmware and LittleFS were installed and verified on the device. See the [report](STAGE-8C.29-REPORT.md).
 

@@ -34,3 +34,7 @@ Host-перевірка exact-shaped status payload з граничними 32-�
 - Alerts.in.ua і погода досі працюють через синхронний upstream TLS/HTTP; на C29 спостерігали паузи малювання до приблизно **5,3 с**. C31 цього не змінює.
 
 Public gate=0 firmware — build artifact, а не дозвіл на встановлення й не production-реліз.
+
+## Доповнення після початкового звіту
+
+За окремим подальшим дозволом користувача приватний C31 gate=1 firmware встановлено лише за `0x000000`; esptool readback digest пройшов, LittleFS не змінювали. Пасивний журнал підтвердив Alerts.in.ua HTTP 200 із прийнятим UID 12 та Open-Meteo HTTP 200 із декодованою chunked-відповіддю 996 Б. Також зафіксовано Soft WDT reset у BearSSL/TLS шляху під час синхронного `fetch()`. Це не доводить, що LocalAdmin status JSON був першопричиною. `/api/status`, valid-CSRF save і тривала стабільність C31 залишаються неперевіреними; див. Stage 8C.32.

@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 #include "geekdesk/DisplayRenderer.h"
 #include <array>
 #include <fstream>
@@ -7,6 +8,9 @@
 using namespace geekdesk;
 static unsigned checks=0;
 void check(bool ok,const char* what){if(!ok){std::cerr<<"FAIL: "<<what<<'\n';std::exit(1);}++checks;std::cout<<"PASS: "<<what<<'\n';}
+double linearChannel(unsigned value,unsigned max){const double c=double(value)/double(max);return c<=0.04045?c/12.92:std::pow((c+0.055)/1.055,2.4);}
+double luminance(Pixel c){return 0.2126*linearChannel((c>>11)&31,31)+0.7152*linearChannel((c>>5)&63,63)+0.0722*linearChannel(c&31,31);}
+double contrast(Pixel a,Pixel b){const double x=luminance(a),y=luminance(b);return (std::max(x,y)+0.05)/(std::min(x,y)+0.05);}
 struct HostSurface:Surface{
     std::array<Pixel,240*240> pixels{};unsigned writes=0,full=0;
     void fill(int x,int y,int w,int h,Pixel c)override{if(x<0||y<0||w<0||h<0||x+w>240||y+h>240)std::abort();if(w==240&&h==240)++full;for(int j=y;j<y+h;++j)for(int i=x;i<x+w;++i)pixels[j*240+i]=c;writes+=w*h;}
@@ -15,7 +19,7 @@ struct HostSurface:Surface{
 };
 void parity(HostSurface& actual,const DisplayData& data,bool night,const char* label){HostSurface ref;DisplayRenderer renderer(ref);renderer.render(data,night);check(actual.pixels==ref.pixels,label);}
 int main(int argc,char** argv){const char* dir=argc>1?argv[1]:nullptr;HostSurface s;DisplayRenderer r(s);DisplayData d;
-    r.render(d,false);check(s.full==1,"cold start draws full screen");
+    r.render(d,false);check(s.full==1,"cold start draws full screen");check(s.pixels.front()==display::collegeNavy,"HomeView uses the exact college navy canvas");
     check(std::count(s.pixels.begin(),s.pixels.end(),display::collegeGold)>=150,"HomeView keeps a clearly visible college signature");
     s.save(dir,"cold.ppm");
     s.writes=0;r.render(d,false);check(s.writes==0,"unchanged frame writes zero pixels");
@@ -38,8 +42,8 @@ int main(int argc,char** argv){const char* dir=argc>1?argv[1]:nullptr;HostSurfac
     check(true,"all 201 temperatures separate icon and text");
     d.temperature=-100;r.render(d,false);s.save(dir,"clock-extreme.ppm");parity(s,d,false,"extreme temperature after sequential updates");
     d.icon=DisplayData::WeatherIcon::Unknown;r.render(d,false);parity(s,d,false,"unknown weather icon removes previous icon");
-    d.temperature=2;d.icon=DisplayData::WeatherIcon::Cloud;d.hour=23;d.minute=8;r.render(d,true);check(s.full==2,"night transition repaints");parity(s,d,true,"night pixel parity");s.save(dir,"night.ppm");
-    d.alert={State::Active,true,true,true};r.render(d,true);check(s.full==3,"alert interrupts night");parity(s,d,true,"alert pixel parity");s.save(dir,"alert.ppm");
+    d.temperature=2;d.icon=DisplayData::WeatherIcon::Cloud;d.hour=23;d.minute=8;r.render(d,true);check(s.full==2,"night transition repaints");check(s.pixels.front()==display::collegeNavy,"night HomeView keeps the exact college brand canvas");check(contrast(display::nightForeground,display::collegeNavy)>=7.0,"night primary text reaches 7:1 contrast on brand navy");check(contrast(display::nightMuted,display::collegeNavy)>=4.5,"night secondary text reaches 4.5:1 contrast on brand navy");check(contrast(display::collegeNightGold,display::collegeNavy)>=3.0,"night college mark reaches 3:1 contrast on brand navy");parity(s,d,true,"night pixel parity");s.save(dir,"night.ppm");
+    d.alert={State::Active,true,true,true};r.render(d,true);check(s.full==3,"alert interrupts night");check(s.pixels.front()==display::black,"full-screen warning keeps its black canvas");parity(s,d,true,"alert pixel parity");s.save(dir,"alert.ppm");
     d.alert={State::Unknown,false,true,true};r.render(d,true);parity(s,d,true,"stale active retains warning");s.save(dir,"alert-stale.ppm");
     d.alert={State::Partial,true,true,true};r.render(d,false);parity(s,d,false,"partial cannot replace active warning");
     std::snprintf(d.territory,sizeof(d.territory),"Запорізька область, територіальна громада");r.render(d,false);parity(s,d,false,"long territory clipped safely");s.save(dir,"long-territory.ppm");

@@ -31,13 +31,16 @@ public:
     void render(const DisplayData& d,bool night,bool fullWarningScreen=true) {
         const bool warning=d.alert.warning&&fullWarningScreen;
         const bool tint=night && !warning;
+        // Keep the Home canvas on the exact college brand color in both day and night modes.
+        // Night mode still dims the foreground, mark and weather card independently.
+        backgroundColor_=warning?black:display::collegeNavy;
         const bool full=!initialized_||warning!=warningScreen_||tint!=night_;
         const bool timeChanged=full||d.timeValid!=previous_.timeValid||d.hour!=previous_.hour||d.minute!=previous_.minute;
         const bool dateChanged=full||validTime(d)!=validTime(previous_)||d.day!=previous_.day||d.month!=previous_.month||d.weekday!=previous_.weekday;
         const bool stateChanged=full||d.alert.state!=previous_.alert.state||d.alert.current!=previous_.alert.current||d.alert.previouslyActive!=previous_.alert.previouslyActive||d.alert.lastKnown!=previous_.alert.lastKnown||d.alert.level!=previous_.alert.level;
         const bool territoryChanged=full||std::strncmp(d.territory,previous_.territory,sizeof(d.territory))!=0;
         const bool weatherChanged=full||d.weatherKnown!=previous_.weatherKnown||d.weatherFresh!=previous_.weatherFresh||d.temperature!=previous_.temperature||d.icon!=previous_.icon;
-        if(full)s_.fill(0,0,240,240,black);
+        if(full)s_.fill(0,0,240,240,backgroundColor_);
         const Pixel fg=display::text(tint), muted=display::secondary(tint);
         if(warning){
             if(stateChanged){
@@ -82,9 +85,9 @@ private:
     static Font large(){return {kLargeGlyphs,sizeof(kLargeGlyphs)/sizeof(Glyph),kLargePixels};}
     static constexpr Pixel black=display::black,red=display::critical,amber=display::caution;
     Surface& s_; DisplayData previous_; bool initialized_=false,night_=false,warningScreen_=false;
-    Pixel homeCardColor_=display::homeWeatherCard;
+    Pixel backgroundColor_=black,homeCardColor_=display::homeWeatherCard;
     Pixel row_[80]; // Largest glyph row is smaller than 80 pixels (160 bytes).
-    void clear(int x,int y,int w,int h){s_.fill(x,y,w,h,black);}
+    void clear(int x,int y,int w,int h){s_.fill(x,y,w,h,backgroundColor_);}
     void capsule(int x,int y,int w,int h,Pixel color){
         const int radius=h/2;
         for(int row=0;row<h;++row){
@@ -161,7 +164,7 @@ private:
     static Pixel shade(Pixel c,unsigned alpha,Pixel bg=0){return static_cast<Pixel>(((((c>>11)&31)*alpha+((bg>>11)&31)*(15-alpha)+7)/15<<11)|((((c>>5)&63)*alpha+((bg>>5)&63)*(15-alpha)+7)/15<<5)|(((c&31)*alpha+(bg&31)*(15-alpha)+7)/15));}
     void glyph(Font f,Glyph g,int x,int baseline,Pixel c){
         if(g.w>80)return;
-        for(unsigned y=0;y<g.h;++y){int yy=baseline+g.y+y;if(yy<0||yy>=display::height)continue;int xx=x+g.x;for(unsigned i=0;i<g.w;++i){unsigned k=y*g.w+i;unsigned b=readByte(f.pixels+g.offset+k/2);row_[i]=shade(c,k%2?b&15:b>>4,background_?background_(backgroundContext_,xx+int(i),yy):0);}
+        for(unsigned y=0;y<g.h;++y){int yy=baseline+g.y+y;if(yy<0||yy>=display::height)continue;int xx=x+g.x;for(unsigned i=0;i<g.w;++i){unsigned k=y*g.w+i;unsigned b=readByte(f.pixels+g.offset+k/2);row_[i]=shade(c,k%2?b&15:b>>4,background_?background_(backgroundContext_,xx+int(i),yy):backgroundColor_);}
             int start=xx<0?-xx:0;int end=xx+g.w>display::width?display::width-xx:g.w;if(start<end)s_.span(xx+start,yy,row_+start,static_cast<unsigned>(end-start));}
     }
     static int textAdvance(const char* t,Font f){
@@ -192,7 +195,7 @@ private:
         else std::snprintf(b,sizeof(b),"%s, %u %s",weekdays[d.weekday],unsigned(d.day),months[d.month-1]);
         centered(b,small(),display::clockDateBaseline,c,128,display::clockDateCenterX,display::clockDateTextWidth);
         collegeLogoMark(display::homeCollegeMarkX,display::homeCollegeMarkY,display::homeCollegeMarkSide,
-                        tint?display::collegeNightGold:display::collegeGold,black);
+                        tint?display::collegeNightGold:display::collegeGold,backgroundColor_);
     }
     // Antialiased original monochrome pictograms; fixed 48-pixel row storage.
     void warningIcon(Pixel accent,ThreatLevel level){
@@ -225,7 +228,7 @@ private:
             for(int col=0;col<kWeatherIconSize;++col){
                 const unsigned k=unsigned(row*kWeatherIconSize+col);
                 const auto a=readByte(mask+k/2),b=readByte(mask+kWeatherIconLayerBytes+k/2);
-                const Pixel base=background_?background_(backgroundContext_,left+col,top+row):0;
+                const Pixel base=background_?background_(backgroundContext_,left+col,top+row):backgroundColor_;
                 const unsigned pa=k%2?a&15:a>>4,sa=k%2?b&15:b>>4;
                 row_[col]=kind==I::Thunder?shade(secondary,sa,shade(primary,pa,base)):shade(primary,pa,shade(secondary,sa,base));
             }
