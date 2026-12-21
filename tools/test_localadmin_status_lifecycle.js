@@ -29,7 +29,7 @@ const context = {
   fetch: (url, options) => new Promise((resolve, reject) => {
     const request = { url, options, resolve, reject };
     requests.push(request);
-    options.signal.addEventListener('abort', () => {
+    if (requests.length > 1) options.signal.addEventListener('abort', () => {
       const error = new Error('aborted');
       error.name = 'AbortError';
       reject(error);
@@ -60,7 +60,10 @@ async function run() {
     alert: { warning: false, fresh: true, state: 'clear', level: 'unknown', retained: false }
   };
   requests[1].resolve({ ok: true, json: async () => status });
-  await Promise.all([stale, fresh]);
+  await fresh;
+  const lateStatus = { ...status, firmware: 'stale response' };
+  requests[0].resolve({ ok: true, json: async () => lateStatus });
+  await stale;
   assert.equal(element('firmwareVersion').textContent, 'stage', 'only current status updates the UI');
   assert.equal(element('refresh').disabled, false, 'refresh control is restored');
 
@@ -70,7 +73,7 @@ async function run() {
   assert.equal(requests[2].options.signal.aborted, true, 'hiding the page aborts its pending request');
   await pending;
   assert.equal(element('firmwareVersion').textContent, 'stage', 'cancelled status cannot overwrite the visible state');
-  console.log('LocalAdmin status lifecycle: 5 scenarios passed');
+  console.log('LocalAdmin status lifecycle: 6 scenarios passed');
 }
 
 run().catch(error => { console.error(error); process.exitCode = 1; });

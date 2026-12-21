@@ -10,7 +10,7 @@ The source package and target-artifact tools now identify this release as Stage 
 
 ## Verification
 
-- LocalAdmin status lifecycle harness: **5 scenarios passed** (replacement, abort propagation, stale-response suppression, hidden-page cancellation, control recovery).
+- LocalAdmin status lifecycle harness: **6 scenarios passed** (replacement, abort propagation, a deliberately late old response, stale-response suppression, hidden-page cancellation, control recovery).
 - Full native and UBSan suites: **PASS**.
 - `./build-candidate.sh`: **PASS**; Core patch idempotence and LittleFS payload readback **11/11**.
 - Firmware: **635,696 bytes**, SHA-256 `d52aed1fe05a6bb0b06e1be4aadaf3f2ca6c78560394f784a297adb8ec60dd56` (unchanged from C28).
