@@ -59,12 +59,22 @@ class LocalAdminSecurityTests(unittest.TestCase):
         begin = method_source("begin")
         handle = method_source("handle")
         release = method_source("releaseTlsCredentials")
-        self.assertLess(begin.index("server_.begin();"), begin.rindex("releaseTlsCredentials();"))
+        self.assertIn("if (!validateTlsFiles()) return false;", begin)
+        self.assertNotIn("loadTlsCredentials()", begin)
+        self.assertNotIn("setServerCertificate();", begin)
         self.assertIn("server_.setRSACert(nullptr, nullptr);", release)
         self.assertIn("delete chain_; chain_ = nullptr;", release)
         self.assertIn("delete key_; key_ = nullptr;", release)
         self.assertLess(handle.index("!server_.hasClient()"), handle.index("loadTlsCredentials()"))
         self.assertLess(handle.index("setServerCertificate();"), handle.index("CredentialLease credentials(*this);"))
+
+    def test_idle_startup_checks_file_metadata_without_parsing_credentials(self):
+        validate = method_source("validateTlsFiles")
+        self.assertIn('LittleFS.open("/admin.crt.pem", "r")', validate)
+        self.assertIn('LittleFS.open("/admin.key.pem", "r")', validate)
+        self.assertIn("certificateSize > 4096 || privateKeySize > 4096", validate)
+        self.assertNotIn("BearSSL::X509List", validate)
+        self.assertNotIn("BearSSL::PrivateKey", validate)
 
     def test_tls_credentials_lease_covers_early_returns_after_accept(self):
         handle = method_source("handle")

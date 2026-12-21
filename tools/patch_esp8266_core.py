@@ -541,13 +541,21 @@ elif new not in s:
 # cannot extend a transaction beyond the scheduler's reserved window.
 connected_start = "uint8_t WiFiClientSecureCtx::connected() {"
 connected_end = "\nint WiFiClientSecureCtx::availableForWrite"
-connected_guard = "  if (_requestDeadlineActive && int32_t(millis() - _requestDeadline) >= 0) return false;"
+old_connected_guard = "  if (_requestDeadlineActive && int32_t(millis() - _requestDeadline) >= 0) return false;"
+connected_guard = """  if (_requestDeadlineActive && int32_t(millis() - _requestDeadline) >= 0) {
+    stop(1);
+    _requestDeadlineActive = false;
+    return false;
+  }"""
 connected_at = s.find(connected_start)
 connected_end_at = s.find(connected_end, connected_at + len(connected_start)) if connected_at >= 0 else -1
 if connected_at < 0 or connected_end_at < 0:
     sys.exit("BLOCKED: unsupported ESP8266 TLS connected() implementation")
 connected_block = s[connected_at:connected_end_at]
-if connected_guard not in connected_block:
+if old_connected_guard in connected_block:
+    connected_block = connected_block.replace(old_connected_guard, connected_guard, 1)
+    s = s[:connected_at] + connected_block + s[connected_end_at:]
+elif connected_guard not in connected_block:
     anchor = connected_start + "\n"
     if anchor not in connected_block:
         sys.exit("BLOCKED: unsupported ESP8266 TLS connected() entry")

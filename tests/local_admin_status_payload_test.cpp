@@ -7,7 +7,7 @@
 template <typename Document>
 static void fillMaximumStatus(Document& document) {
     document["device"] = "GeekMagic SmallTV Ultra";
-    document["firmware"] = "Кандидат Stage 8C.34";
+    document["firmware"] = "Кандидат Stage 8C.35";
     document["wifi"] = true;
     document["wifiDisconnectsObserved"] = UINT32_MAX;
     document["wifiObservedStateSeconds"] = UINT32_MAX;

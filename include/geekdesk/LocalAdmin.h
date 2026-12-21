@@ -45,21 +45,19 @@ public:
 
     bool begin() {
         startError_ = StartError::None;
-        // Validate the private TLS files, then release them until a client is waiting.
-        if (!loadTlsCredentials()) return false;
+        // Check only file presence and size at boot; parsing TLS objects here
+        // fragments the same heap needed by the upstream TLS clients.
+        if (!validateTlsFiles()) return false;
         token(csrfToken_, sizeof(csrfToken_));
-        setServerCertificate();
         server_.setBufferSizes(4096, 1024);
         server_.setSecureTimeout(maximumTransactionMs);
         if (!server_.setSSLVersion(BR_TLS12, BR_TLS12)) {
-            releaseTlsCredentials();
             SensitiveBytes wipeCsrf(csrfToken_, sizeof(csrfToken_));
             startError_ = StartError::TlsVersion;
             return false;
         }
         if (serverSessions_.size()) server_.setCache(&serverSessions_);
         server_.begin();
-        releaseTlsCredentials();
         active_ = true;
         return true;
     }
@@ -121,6 +119,23 @@ public:
     }
 
 private:
+    bool validateTlsFiles() {
+        File certificate = LittleFS.open("/admin.crt.pem", "r");
+        if (!certificate) { startError_ = StartError::CertificateMissing; return false; }
+        File privateKey = LittleFS.open("/admin.key.pem", "r");
+        if (!privateKey) {
+            certificate.close(); startError_ = StartError::PrivateKeyMissing; return false;
+        }
+        const size_t certificateSize = certificate.size();
+        const size_t privateKeySize = privateKey.size();
+        certificate.close(); privateKey.close();
+        if (!certificateSize || !privateKeySize || certificateSize > 4096 || privateKeySize > 4096) {
+            startError_ = StartError::InvalidFileSize;
+            return false;
+        }
+        return true;
+    }
+
     bool loadTlsCredentials() {
         if (chain_ && key_) return true;
         File certificate = LittleFS.open("/admin.crt.pem", "r");
@@ -441,7 +456,7 @@ private:
         const ClockReading time = runtime_.time();
         const View alert = runtime_.alertView();
         document["device"] = "GeekMagic SmallTV Ultra";
-        document["firmware"] = "Кандидат Stage 8C.34";
+        document["firmware"] = "Кандидат Stage 8C.35";
         const bool online = WiFi.status() == WL_CONNECTED;
         document["wifi"] = online;
         document["wifiDisconnectsObserved"] = wifi_.disconnects();

@@ -1,6 +1,6 @@
 # Stage 8C.34 — TLS deadline and LocalAdmin heap lifecycle
 
-**Status: SOURCE CANDIDATE / HOST TESTS PASS / ESP8266 BUILDS PASS / NOT PRODUCTION.** The public hardware gate remains `GD_VERIFIED_HARDWARE=0`. C34 has not been written to the device. Its runtime changes are a reasoned fix from C33 evidence, not yet a device result.
+**Status: DEVICE RUN FAILED ACCEPTANCE / NOT PRODUCTION.** The public hardware gate remains `GD_VERIFIED_HARDWARE=0`. C34 was installed firmware-only with esptool digest verification; the existing LittleFS was left untouched. The five-minute runtime capture below shows that C34 did not fix the network and display cadence.
 
 ## C33 runtime evidence
 
@@ -20,7 +20,7 @@ This proves that C33 was not meeting its network or display cadence during obser
 - The ESP8266 BearSSL patch makes `connected()` return false once an active HTTP transaction's absolute deadline has expired. This is intended to stop HTTPClient idle-read loops from extending a synchronous request past the scheduler budget.
 - Alerts and weather memory preflights, TLS certificate verification, response framing, scheduler budgets, alert priority, and the public hardware gate are unchanged. No LittleFS files, credentials, or service tokens were added or rewritten.
 
-These fixes need C34 device evidence to confirm that Alerts requests finish within budget, Open-Meteo is accepted when memory permits, display gaps stay bounded, LocalAdmin still serves and saves settings, and no watchdog reset returns.
+The subsequent five-minute C34 device run did not accept Alerts.in.ua or Open-Meteo and did not keep display gaps bounded. It showed no Soft WDT during the observed window. Stage 8C.35 addresses the remaining deadline path and reduces idle LocalAdmin heap use; it still requires a fresh runtime acceptance.
 
 ## Verification
 
@@ -38,9 +38,10 @@ These fixes need C34 device evidence to confirm that Alerts requests finish with
 
 ## Production blockers
 
-- C34 has not been installed or observed on the device. The running board remains on C33 unless it has since been power-cycled by the user.
-- Alerts.in.ua and Open-Meteo have not yet shown accepted data on C34; the C33 capture showed neither in its sampled interval.
+- C34 was installed to the running board at `0x000000` and passed readback verification. LittleFS was not written.
+- A corrected 300-second passive capture (DTR/RTS low, no UART writes) observed LocalAdmin active, Alerts `httpCode=-1`, `GET=10,500 ms`, total `10,679 ms`, zero response bytes; weather preflight failed with a largest free block of `12,568` bytes. Maximum display gap was `10,536 ms`; no Soft WDT occurred. The sanitized capture had 31 lines; raw output and IP addresses were not retained in the source tree.
+- C34 therefore remains a failed runtime candidate; Alerts and weather were not accepted, draw cadence exceeded target, and LocalAdmin write behavior was not re-tested.
 - Valid-CSRF LocalAdmin save, browser certificate trust/rendering, full HomeView rotation, TFT CS mapping, independent recovery and a longer device soak remain open.
-- The public candidate is not installable. The separately built private gate-one firmware needs exact user authorization before any Flash write; LittleFS must remain untouched for that write.
+- The public candidate remains hardware-gated. C35 private gate-one firmware is outside the source tree and public package. No C35 Flash write was attempted because the target USB-UART port is absent from the host inventory; LittleFS remains untouched.
 
 Compilation and host checks do not establish hardware acceptance or production readiness.
