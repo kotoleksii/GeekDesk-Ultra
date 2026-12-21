@@ -1,4 +1,8 @@
-# GeekDesk Ultra — Stage 8C.28 accessible LocalAdmin navigation
+# GeekDesk Ultra — Stage 8C.29 LocalAdmin request lifecycle
+
+**Stage 8C.29 — LocalAdmin request lifecycle.** A pending device-status request is cancelled when its tab is hidden or a newer foreground refresh starts, so an obsolete request does not continue using the device connection. The 8-second request bound, visibility-aware refresh, and accessible navigation remain. Two private full-Flash reads now match; a private LittleFS update is staged with all seven non-web payloads preserved. Nothing was written to the device. Hardware gate remains 0; device acceptance is still open. See the [report](STAGE-8C.29-REPORT.md).
+
+## Earlier stages
 
 **Stage 8C.28 — accessible LocalAdmin navigation.** The active settings section now follows the URL on direct entry and browser back/forward navigation, with a semantic `aria-current="location"`. Stage 8C.27 foreground status refresh and Stage 8C.26 request deadlines remain. Native/UBSan and ESP8266 target build results are recorded in the [report](STAGE-8C.28-REPORT.md). Hardware gate remains 0; no Flash writes or physical acceptance are claimed.
 
