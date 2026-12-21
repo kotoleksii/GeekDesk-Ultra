@@ -4,6 +4,7 @@
 #include "Runtime.h"
 #include "Diagnostics.h"
 #include "DiagnosticsPage.h"
+#include "LocalAdminStatusPayload.h"
 #include "SensitiveBytes.h"
 #include "WifiDiagnostics.h"
 #include <Arduino.h>
@@ -320,7 +321,7 @@ private:
 
     bool headers(BearSSL::WiFiClientSecure& client, int status, const char* mime, size_t length) {
         responseStatus_=uint16_t(status);
-        char output[768];
+        char output[localAdminHeaderCapacity];
         SensitiveBytes wipeOutput(output, sizeof(output));
         const int n = std::snprintf(output, sizeof(output),
             "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %lu\r\nConnection: close\r\n"
@@ -352,7 +353,7 @@ private:
 
     template <typename JsonDocumentType>
     void sendJson(BearSSL::WiFiClientSecure& client, int status, JsonDocumentType& document) {
-        char body[768]; const size_t required = measureJson(document);
+        char body[localAdminJsonBodyCapacity]; const size_t required = measureJson(document);
         SensitiveBytes wipeBody(body, sizeof(body));
         if (required >= sizeof(body)) { sendText(client, 500, "application/json; charset=utf-8", "{\"error\":\"Внутрішня помилка\"}"); return; }
         const size_t length = serializeJson(document, body, sizeof(body));
@@ -408,11 +409,11 @@ private:
     }
 
     void sendStatus(BearSSL::WiFiClientSecure& client) {
-        StaticJsonDocument<1024> document;
+        StaticJsonDocument<localAdminStatusDocumentCapacity> document;
         const ClockReading time = runtime_.time();
         const View alert = runtime_.alertView();
         document["device"] = "GeekMagic SmallTV Ultra";
-        document["firmware"] = "Кандидат Stage 8C.30";
+        document["firmware"] = "Кандидат Stage 8C.31";
         const bool online = WiFi.status() == WL_CONNECTED;
         document["wifi"] = online;
         document["wifiDisconnectsObserved"] = wifi_.disconnects();
@@ -438,7 +439,10 @@ private:
         // Snapshot arrays are ordered: GET, body, close, total, age in milliseconds.
         addTiming(performance.createNestedArray("alerts"),diagnostics_.alerts);
         addTiming(performance.createNestedArray("weather"),diagnostics_.weather);
-        if (document.overflowed()) return error(client, 500, "Внутрішня помилка");
+        if (document.overflowed()) {
+            sendText(client, 500, "application/json; charset=utf-8", "{\"error\":\"Внутрішня помилка\"}");
+            return;
+        }
         sendJson(client, 200, document);
     }
 

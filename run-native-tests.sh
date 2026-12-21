@@ -13,6 +13,13 @@ ${CXX:-c++} -std=c++11 -Wall -Wextra -Werror -pedantic -Iinclude tests/alerts_in
 printf '%s' 'NNNNNNNNNNNNNNNNNNNNNNNNNNN' | "$TMP/alerts_in_ua_live_probe"
 ${CXX:-c++} -std=c++11 -Wall -Wextra -Werror -pedantic -DARDUINO_ARCH_ESP8266 -Itests/fakes -Iinclude tests/littlefs_store_test.cpp -o "$TMP/littlefs_store_test"
 "$TMP/littlefs_store_test"
+ARDUINOJSON_DIR=${ARDUINOJSON_DIR:-.pio/libdeps/ultra_candidate/ArduinoJson/src}
+if [ -f "$ARDUINOJSON_DIR/ArduinoJson.h" ]; then
+  ${CXX:-c++} -std=c++11 -Wall -Wextra -Werror -pedantic -Iinclude -I"$ARDUINOJSON_DIR" tests/local_admin_status_payload_test.cpp -o "$TMP/local_admin_status_payload_test"
+  "$TMP/local_admin_status_payload_test"
+else
+  echo 'SKIP: LocalAdmin status JSON capacity test needs the PlatformIO ArduinoJson dependency.'
+fi
 JSON_C_INCLUDEDIR=$(pkg-config --variable=includedir json-c)
 JSON_C_LIBS=$(pkg-config --libs json-c)
 # Do not reclassify the compiler default system directory.
