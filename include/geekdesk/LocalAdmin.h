@@ -2,6 +2,7 @@
 #ifdef ARDUINO_ARCH_ESP8266
 #include "LittleFsStateStore.h"
 #include "Runtime.h"
+#include "Diagnostics.h"
 #include "SensitiveBytes.h"
 #include "WifiDiagnostics.h"
 #include <Arduino.h>
@@ -26,8 +27,9 @@ public:
         TlsVersion = 6
     };
     static constexpr uint32_t maximumTransactionMs = 5000;
-    LocalAdmin(Runtime& runtime, SettingsController& settings, LittleFsStateStore& storage, const WifiDiagnostics& wifi)
-        : runtime_(runtime), settings_(settings), storage_(storage), wifi_(wifi), server_(443), serverSessions_(1) {}
+    LocalAdmin(Runtime& runtime, SettingsController& settings, LittleFsStateStore& storage, const WifiDiagnostics& wifi,
+               const RuntimeDiagnostics& diagnostics)
+        : runtime_(runtime), settings_(settings), storage_(storage), wifi_(wifi), diagnostics_(diagnostics), server_(443), serverSessions_(1) {}
 
     bool begin() {
         startError_ = StartError::None;
@@ -391,11 +393,11 @@ private:
     }
 
     void sendStatus(BearSSL::WiFiClientSecure& client) {
-        StaticJsonDocument<640> document;
+        StaticJsonDocument<1024> document;
         const ClockReading time = runtime_.time();
         const View alert = runtime_.alertView();
         document["device"] = "GeekMagic SmallTV Ultra";
-        document["firmware"] = "Кандидат Stage 8C.18";
+        document["firmware"] = "Кандидат Stage 8C.19";
         const bool online = WiFi.status() == WL_CONNECTED;
         document["wifi"] = online;
         document["wifiDisconnectsObserved"] = wifi_.disconnects();
@@ -413,8 +415,22 @@ private:
         a["level"] = alert.level == ThreatLevel::Red ? "red" : alert.level == ThreatLevel::Yellow ? "yellow" : "unknown";
         a["lastKnown"] = alertName(alert.lastKnown);
         a["retained"] = alert.previouslyActive && alert.state != State::Active;
+        JsonObject performance=document.createNestedObject("performance");
+        performance["maxDrawGapMs"]=diagnostics_.maxDrawGapMs;
+        performance["maxAlertCycleMs"]=diagnostics_.maxAlertCycleMs;
+        performance["maxWeatherCycleMs"]=diagnostics_.maxWeatherCycleMs;
+        performance["maxAdminCycleMs"]=diagnostics_.maxAdminCycleMs;
+        // Snapshot arrays are ordered: GET, body, close, total, age in milliseconds.
+        addTiming(performance.createNestedArray("alerts"),diagnostics_.alerts);
+        addTiming(performance.createNestedArray("weather"),diagnostics_.weather);
         if (document.overflowed()) return error(client, 500, "Внутрішня помилка");
         sendJson(client, 200, document);
+    }
+
+    static void addTiming(JsonArray array,const RequestTimingSnapshot& timing){
+        if(!timing.valid)return;
+        array.add(timing.getMs);array.add(timing.bodyMs);array.add(timing.closeMs);
+        array.add(timing.totalMs);array.add(uint32_t(millis()-timing.sampledAtMs));
     }
 
     bool parseJson(StaticJsonDocument<1024>& document) {
@@ -517,6 +533,7 @@ private:
     SettingsController& settings_;
     LittleFsStateStore& storage_;
     const WifiDiagnostics& wifi_;
+    const RuntimeDiagnostics& diagnostics_;
     BearSSL::WiFiServerSecure server_;
     BearSSL::ServerSessions serverSessions_;
     BearSSL::X509List* chain_ = nullptr;

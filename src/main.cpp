@@ -10,6 +10,7 @@
 #include <geekdesk/Runtime.h>
 #include <geekdesk/LittleFsStateStore.h>
 #include <geekdesk/LocalAdmin.h>
+#include <geekdesk/Diagnostics.h>
 #include <geekdesk/TftSurface.h>
 #include <geekdesk/OpenMeteoArduino.h>
 #include <geekdesk/SensitiveBytes.h>
@@ -31,7 +32,8 @@ LittleFsStateStore settingsStorage;
 WarningPersistence warningPersistence;
 bool warningWriteFailed=false;
 WifiDiagnostics wifiDiagnostics;
-LocalAdmin localAdmin(runtime,settingsController,settingsStorage,wifiDiagnostics);
+RuntimeDiagnostics diagnostics;
+LocalAdmin localAdmin(runtime,settingsController,settingsStorage,wifiDiagnostics,diagnostics);
 BearSSL::CertStore certs;
 BearSSL::Session alertTlsSession,weatherTlsSession;
 uint32_t alertSessionSavedAt=0,weatherSessionSavedAt=0;
@@ -88,11 +90,14 @@ void serviceForeground(bool forceDraw=false){
     const uint32_t now=millis(),gap=now-lastDraw;
     if(forceDraw||gap>=100){
         if(gap>maxDrawGap)maxDrawGap=gap;
+        diagnostics.maxDrawGapMs=maxDrawGap;
         lastDraw=now;draw();tick();
     }
 }
-void recordDuration(uint32_t started,uint32_t& maximum){
-    const uint32_t elapsed=millis()-started;if(elapsed>maximum)maximum=elapsed;
+void recordDuration(uint32_t started,uint32_t& maximum,uint32_t& diagnosticMaximum){
+    const uint32_t elapsed=millis()-started;
+    if(elapsed>maximum)maximum=elapsed;
+    if(elapsed>diagnosticMaximum)diagnosticMaximum=elapsed;
 }
 bool readField(JsonVariantConst v,char* out,size_t cap,bool optional=false){
     if(v.isNull()&&optional){out[0]=0;return true;}
@@ -299,10 +304,14 @@ Response fetch(const Request& job,const char* url,bool auth){
     const uint32_t closeStarted=millis();
     http.end();client.stop();client.clearRequestTimeout();serviceForeground();
     const uint32_t closeMs=millis()-closeStarted;
+    const uint32_t totalMs=millis()-transactionStarted;
+    RequestTimingSnapshot& timing=auth?diagnostics.alerts:diagnostics.weather;
+    timing.getMs=getMs;timing.bodyMs=bodyMs;timing.closeMs=closeMs;timing.totalMs=totalMs;
+    timing.sampledAtMs=millis();timing.valid=true;
     if(r.meta.verifiedTls&&!sessionValid){sessionSavedAt=millis();sessionValid=true;}
     if(runtime.cancelled()||job.job==Job::None)r.meta.completeBody=false;
     if(auth)Serial.printf("Alerts.in.ua HTTPS: httpCode=%d sslError=%d status=%u tls=%u smallBuffer=%u mfln4096=%u complete=%u bytes=%u heap=%u maxBlock=%u\n",code,sslError,unsigned(r.meta.status),unsigned(r.meta.verifiedTls),unsigned(useSmallTlsBuffers),unsigned(mflnNegotiated),unsigned(r.meta.completeBody),unsigned(r.size),unsigned(ESP.getFreeHeap()),unsigned(ESP.getMaxFreeBlockSize()));
-    Serial.printf("%s timing: GET=%lu ms body=%lu ms close=%lu ms total=%lu ms\n",auth?"Alerts.in.ua":"Open-Meteo",static_cast<unsigned long>(getMs),static_cast<unsigned long>(bodyMs),static_cast<unsigned long>(closeMs),static_cast<unsigned long>(millis()-transactionStarted));
+    Serial.printf("%s timing: GET=%lu ms body=%lu ms close=%lu ms total=%lu ms\n",auth?"Alerts.in.ua":"Open-Meteo",static_cast<unsigned long>(getMs),static_cast<unsigned long>(bodyMs),static_cast<unsigned long>(closeMs),static_cast<unsigned long>(totalMs));
     return r;
 }
 void network(){
@@ -326,7 +335,8 @@ void network(){
         const bool accepted=runtime.completeWeather(job,ok,sample);
         Serial.printf("Open-Meteo cache: accepted=%u\n",unsigned(accepted));
     }
-    recordDuration(started,job.job==Job::Alert?maxAlertMs:maxWeatherMs);
+    if(job.job==Job::Alert)recordDuration(started,maxAlertMs,diagnostics.maxAlertCycleMs);
+    else recordDuration(started,maxWeatherMs,diagnostics.maxWeatherCycleMs);
 }
 }
 namespace {
@@ -403,7 +413,7 @@ void loop(){
     serviceForeground();
     const bool alertTransportReady=certReady&&token[0]&&runtime.hasAlertRegion()&&runtime.time().valid&&WiFi.status()==WL_CONNECTED;
     if(!runtime.busy()&&(!alertTransportReady||runtime.alertDueIn()>LocalAdmin::maximumTransactionMs)){
-        const uint32_t started=millis();localAdmin.handle();recordDuration(started,maxAdminMs);serviceForeground();
+        const uint32_t started=millis();localAdmin.handle();recordDuration(started,maxAdminMs,diagnostics.maxAdminCycleMs);serviceForeground();
     }
     if(uint32_t(millis()-lastDiagnostic)>=60000){lastDiagnostic=millis();Serial.printf("heap=%u maxBlock=%u drawGapMaxMs=%lu alertMaxMs=%lu weatherMaxMs=%lu adminMaxMs=%lu\n",ESP.getFreeHeap(),ESP.getMaxFreeBlockSize(),static_cast<unsigned long>(maxDrawGap),static_cast<unsigned long>(maxAlertMs),static_cast<unsigned long>(maxWeatherMs),static_cast<unsigned long>(maxAdminMs));}
 #if GD_RECOVERY_PRIVATE && defined(GD_RECOVERY_UNIFIED) && GD_RECOVERY_UNIFIED

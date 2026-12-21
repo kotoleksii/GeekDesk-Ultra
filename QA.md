@@ -1,5 +1,7 @@
 # Журнал QA
 
+**Stage 8C.19 — target build PASS; runtime UI/device check open.** 629 696 Б firmware (`261f2bf4…`), 625 539/1 044 464 Б app slot, 28 915/32 768 Б IRAM, 45 424 Б static DRAM + 56 Б `.noinit`; LittleFS 1 024 000 Б, SHA-256 `69b75460…`, readback 10/10. `/api/status` має показувати performance counters і фазові таймінги в панелі LocalAdmin. Host suites не запускали, UI на браузері/платі не спостерігали, Flash не записували. [Звіт](STAGE-8C.19-REPORT.md).
+
 **Stage 8C.18 — target build PASS; valid-CSRF POST device check open.** 628 896 Б firmware (`1b5f8887…`), 624 747/1 044 464 Б app slot, 28 915/32 768 Б IRAM, 45 264 Б static DRAM + 56 Б `.noinit`; LittleFS readback 10/10, SHA-256 `d3d75050…`. Додано безсекретний serial trace відповіді й закриття POST `/api/settings`. Тестові набори не запускали, Flash не записували. [Звіт](STAGE-8C.18-REPORT.md).
 
 **Stage 8C.17 — target build PASS; device visual check open.** 628 416 Б firmware (`2fe92f5b…`), 624 267/1 044 464 Б app slot, 28 915/32 768 Б IRAM, 45 064 Б static DRAM + 56 Б `.noinit`; LittleFS readback 10/10, SHA-256 `7e073a84…`. College Logo розширено до 240×240; тестові набори й Flash write не виконували. [Звіт](STAGE-8C.17-REPORT.md).

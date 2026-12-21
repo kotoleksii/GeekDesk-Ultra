@@ -1,6 +1,8 @@
-# GeekDesk Ultra — Stage 8C.18 LocalAdmin response diagnostics
+# GeekDesk Ultra — Stage 8C.19 runtime diagnostics
 
-**Stage 8C.18 — діагностика POST LocalAdmin.** Запит `/api/settings` журналює тільки HTTP-статус, кількість байтів, прийнятих локальним TLS API, повноту відправлення та тривалість обробки/закриття. Тіло, CSRF, URL і конфігурація не журналюються. Target build PASS: 628 896 Б firmware, 624 747/1 044 464 Б у слоті, 28 915/32 768 Б IRAM, 45 264 Б static DRAM + 56 Б `.noinit`; LittleFS readback 10/10. Чинність POST на платі не підтверджена. [Звіт](STAGE-8C.18-REPORT.md).
+**Stage 8C.19 — runtime performance diagnostics.** LocalAdmin `/api/status` тепер показує найбільшу спостережену паузу екрана, цикли тривоги/погоди/адмінки та фази останніх HTTP запитів. Це дає цифри для наступної перевірки швидкодії; синхронний мережевий транспорт не змінювався. Target build PASS: firmware 629 696 Б, 625 539/1 044 464 Б у слоті, 28 915/32 768 Б IRAM, 45 424 Б static DRAM + 56 Б `.noinit`; LittleFS readback 10/10. На плату не записували. [Звіт](STAGE-8C.19-REPORT.md).
+
+**Stage 8C.18 — діагностика POST LocalAdmin.** Для `/api/settings` додано безпечний журнал відповіді й закриття. Валідний POST усе ще потребує перевірки на платі. [Звіт](STAGE-8C.18-REPORT.md).
 
 Stage 8C.17 збільшив знак коледжу на весь екран 240×240 без підпису, зі статусною капсулою під час тривоги. Target build PASS; кадр на TFT і ротація не перевірені. [Звіт](STAGE-8C.17-REPORT.md).
 
