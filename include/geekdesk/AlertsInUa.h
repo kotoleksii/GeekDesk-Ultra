@@ -1,5 +1,6 @@
 #pragma once
 #include "AlertState.h"
+#include "HttpResponsePolicy.h"
 #include "NetworkScheduler.h"
 #include "SettingsCore.h"
 #include <cstddef>
@@ -66,29 +67,14 @@ public:
     }
 };
 
-enum class AlertsInUaBodyFraming : uint8_t { Invalid, ContentLength, CloseDelimited };
+using AlertsInUaBodyFraming = HttpBodyFraming;
 
 inline AlertsInUaBodyFraming classifyAlertsInUaBodyFraming(bool hasContentLength,
                                                             const char* contentLength,
                                                             int parsedLength,
                                                             bool hasTransferEncoding) {
-    if (hasTransferEncoding) return AlertsInUaBodyFraming::Invalid;
-    if (!hasContentLength) {
-        return parsedLength == -1 ? AlertsInUaBodyFraming::CloseDelimited : AlertsInUaBodyFraming::Invalid;
-    }
-    if (!contentLength || !contentLength[0] || parsedLength <= 0) return AlertsInUaBodyFraming::Invalid;
-
-    uint32_t declared = 0;
-    for (const char* p = contentLength; *p; ++p) {
-        const unsigned char c = static_cast<unsigned char>(*p);
-        if (c < '0' || c > '9') return AlertsInUaBodyFraming::Invalid;
-        const uint32_t digit = uint32_t(c - '0');
-        if (declared > (4096U - digit) / 10U) return AlertsInUaBodyFraming::Invalid;
-        declared = declared * 10U + digit;
-    }
-    return declared == static_cast<uint32_t>(parsedLength)
-        ? AlertsInUaBodyFraming::ContentLength
-        : AlertsInUaBodyFraming::Invalid;
+    return classifyHttpResponse(200,hasContentLength,contentLength,parsedLength,
+        hasTransferEncoding,"","",false,true,AlertsInUaDecoder::maxBody,false,nullptr).framing;
 }
 
 struct AlertHttpResult {
