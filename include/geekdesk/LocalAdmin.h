@@ -86,24 +86,23 @@ public:
         client.setNoDelay(true);
         // The server applies its absolute handshake deadline before constructing this client.
         if (!client.connected() || expired(transactionDeadline_, millis()) ||
-            !sameSubnet(client.remoteIP(), WiFi.localIP(), WiFi.subnetMask())) { client.stop(0); return; }
+            !sameSubnet(client.remoteIP(), WiFi.localIP(), WiFi.subnetMask())) { client.stop(1); return; }
         const uint32_t requestBudget = remainingMs();
-        if (!requestBudget) { client.stop(0); return; }
+        if (!requestBudget) { client.stop(1); return; }
         client.setRequestTimeout(requestBudget);
 
         request_ = Request{};
         SensitiveBytes wipeBody(request_.body, sizeof(request_.body));
         SensitiveBytes wipeCsrf(request_.csrf, sizeof(request_.csrf));
-        if (!readRequest(client)) { client.clearRequestTimeout(); client.stop(0); return; }
+        if (!readRequest(client)) { client.clearRequestTimeout(); client.stop(1); return; }
         dispatch(client);
         uint32_t wait = remainingMs();
         if (wait > 1000) wait = 1000;
-        if (wait) client.flush(wait);
-        wait = remainingMs();
-        if (wait > 1000) wait = 1000;
         client.clearRequestTimeout();
-        if (wait) client.setTimeout(wait);
-        client.stop(wait);
+        const uint32_t closeBudget=wait?wait:1;
+        client.setTimeout(closeBudget);
+        // stop() performs its own bounded flush; a separate flush here doubles ACK wait time.
+        client.stop(closeBudget);
     }
 
 private:
@@ -379,7 +378,7 @@ private:
         const ClockReading time = runtime_.time();
         const View alert = runtime_.alertView();
         document["device"] = "GeekMagic SmallTV Ultra";
-        document["firmware"] = "Кандидат Stage 8C.14";
+        document["firmware"] = "Кандидат Stage 8C.15";
         const bool online = WiFi.status() == WL_CONNECTED;
         document["wifi"] = online;
         document["wifiDisconnectsObserved"] = wifi_.disconnects();

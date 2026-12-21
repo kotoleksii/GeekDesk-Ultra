@@ -1,5 +1,7 @@
 # Журнал QA
 
+**Stage 8C.15 — target build PASS; device POST open.** 628 528 Б firmware (`a4e558c8…`), 624 371/1 044 464 Б app slot, 28 915/32 768 Б IRAM, 45 080 Б static DRAM + 56 Б `.noinit`; LittleFS readback 10/10. Прибрано зайвий ACK wait в LocalAdmin. POST з чинним CSRF і зовнішні блокування не перевіряли; пристрій не прошивали. [Звіт](STAGE-8C.15-REPORT.md).
+
 **Stage 8C.14 — target build PASS; render/runtime QA open.** ESP8266 build успішна: 628 560 Б firmware, 624 403/1 044 464 Б app slot, 28 915/32 768 Б IRAM, 45 080 Б static DRAM + 56 Б `.noinit`; LittleFS 1 024 000 Б, readback 10/10. Перевірка маски коледжу пройшла. Host suites і фізичний пристрій не перевіряли. Попередній hardware capture лишається доказом мережі лише для C13: Alerts max 5 304 ms, weather max 3 296 ms, draw-gap max 5 205 ms. [Звіт](STAGE-8C.14-REPORT.md).
 
 **Stage 8C.13 — target build PASS; runtime/render QA open.** `./build-candidate.sh` compiled gate=0 firmware 627,568 B (`f272c9e4…`), with 44,976 B static DRAM plus 56 B `.noinit`; LittleFS readback 10/10. HomeView-first display policy keeps a compact active-warning capsule and shows the full warning for 10 seconds on a new/current-state change, then every 10 minutes. Alerts.in.ua cadence and fail-closed clear semantics are unchanged. Host tests, visual review and device operations were not run. [Build log](QA-target-stage8C13.log), [report](STAGE-8C.13-REPORT.md).
