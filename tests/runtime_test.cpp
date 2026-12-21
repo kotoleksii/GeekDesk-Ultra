@@ -86,6 +86,15 @@ int main(){
     check(selectedScreen(faces,false,collegeLogoFirstAtMs+collegeLogoPeriodMs)==Screen::CollegeLogo&&selectedScreen(faces,false,collegeLogoFirstAtMs+collegeLogoPeriodMs+collegeLogoDurationMs)==Screen::Clock,"college logo repeats every 30 minutes");
     View activeAlert{State::Active,true,true,true,State::Active,ThreatLevel::Red};
     check(presentation(activeAlert,Screen::CollegeLogo,false,80,5).screen==Screen::Warning,"active alert preempts college logo");
+    HomeViewScreenSchedule cards;
+    check(cards.update(activeAlert,0)==Screen::Warning,"HomeView shows a new active warning immediately");
+    check(cards.update(activeAlert,9999)==Screen::Warning&&cards.update(activeAlert,10000)==Screen::Clock,"full-screen warning lasts exactly ten seconds");
+    View retainedAlert{State::Unknown,false,true,true,State::Active,ThreatLevel::Red};
+    check(cards.update(retainedAlert,199999)==Screen::Clock&&cards.update(activeAlert,200000)==Screen::Weather,"fresh confirmation of the same retained warning does not reset HomeView rotation");
+    check(cards.update(activeAlert,210000)==Screen::Clock&&cards.update(activeAlert,400000)==Screen::CollegeLogo,"HomeView shows the college logo in the second equal slot");
+    check(cards.update(activeAlert,410000)==Screen::Clock&&cards.update(activeAlert,600000)==Screen::Warning,"HomeView repeats the full-screen warning in the third equal slot");
+    View clearAlert{State::Clear,true,false,false,State::Clear,ThreatLevel::Unknown};
+    check(cards.update(clearAlert,600001)==Screen::Clock&&cards.update(clearAlert,800000)==Screen::Weather&&cards.update(clearAlert,1000000)==Screen::CollegeLogo,"cleared-warning cycle alternates weather and the logo");
     Runtime preferred;preferred.tick(0,false);faces.rotate=false;check(preferred.configure(faces)&&preferred.frame(calendar).policy.screen==Screen::Analog,"runtime uses fixed selected face without valid time");
     std::cout<<checks<<" runtime checks passed\n";
 }
