@@ -1,5 +1,7 @@
 # Журнал QA
 
+**Stage 8C.21 — HomeView cadence recovery.** Після короткого збою Alerts той самий підтверджений сигнал більше не перезапускає розклад карток. Головна залишається основним екраном з малою плашкою тривоги; погода, знак коледжу й повноекранне попередження мають рівні 200-секундні слоти по 10 секунд. Native runtime: 75 перевірок пройшли; ESP8266 target build і LittleFS readback пройшли. Публічний gate=0; на платі C21 ще не перевіряли. [Звіт](STAGE-8C.21-REPORT.md).
+
 **Stage 8C.20 — target build PASS; board/browser check open.** 634 176 Б firmware (`4bae6f61…`), 630 019/1 044 464 Б app slot, 28 915/32 768 Б IRAM, 45 440 Б static DRAM + 56 Б `.noinit`; LittleFS 1 024 000 Б, SHA-256 `dcd04d51…`, readback 10/10. `/diagnostics` embedded in PROGMEM; it can render counters without replacing the private LittleFS. Public build gate remains 0. Host suites not run; no Flash writes. [Report](STAGE-8C.20-REPORT.md).
 
 **Stage 8C.19 — target build PASS; runtime UI/device check open.** 629 696 Б firmware (`261f2bf4…`), 625 539/1 044 464 Б app slot, 28 915/32 768 Б IRAM, 45 424 Б static DRAM + 56 Б `.noinit`; LittleFS 1 024 000 Б, SHA-256 `69b75460…`, readback 10/10. `/api/status` має показувати performance counters і фазові таймінги в панелі LocalAdmin. Host suites не запускали, UI на браузері/платі не спостерігали, Flash не записували. [Звіт](STAGE-8C.19-REPORT.md).
