@@ -1,6 +1,8 @@
-# GeekDesk Ultra — Stage 8C.27 live LocalAdmin status
+# GeekDesk Ultra — Stage 8C.28 accessible LocalAdmin navigation
 
-**Stage 8C.27 — live LocalAdmin status.** The device status panel refreshes every 60 seconds while the page is visible, refreshes immediately when the user returns, and pauses requests in a hidden tab. Automatic updates stay quiet for screen readers. Existing 8-second request bounds and manual refresh remain. Native/UBSan and ESP8266 target build results are recorded in the [report](STAGE-8C.27-REPORT.md). Hardware gate remains 0; no Flash writes or physical acceptance are claimed.
+**Stage 8C.28 — accessible LocalAdmin navigation.** The active settings section now follows the URL on direct entry and browser back/forward navigation, with a semantic `aria-current="location"`. Stage 8C.27 foreground status refresh and Stage 8C.26 request deadlines remain. Native/UBSan and ESP8266 target build results are recorded in the [report](STAGE-8C.28-REPORT.md). Hardware gate remains 0; no Flash writes or physical acceptance are claimed.
+
+**Stage 8C.27 — live LocalAdmin status.** The device status panel refreshes every 60 seconds while the page is visible, refreshes immediately when the user returns, and pauses requests in a hidden tab. Automatic updates stay quiet for screen readers. Existing 8-second request bounds and manual refresh remain. [Report](STAGE-8C.27-REPORT.md).
 
 **Stage 8C.26 — bounded LocalAdmin requests.** Browser requests for settings and diagnostics stop after 8 seconds, release loading states, explain the connection timeout and keep the existing retry path available. HTTPS, CSRF, manual diagnostics refresh, upstream TLS deadlines and HomeView cadence are unchanged. [Report](STAGE-8C.26-REPORT.md).
 
