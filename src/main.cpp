@@ -415,12 +415,13 @@ void loop(){
     serviceForeground();
     persistWarning();
     serviceForeground();
-    network();
-    serviceForeground();
     const bool alertTransportReady=certReady&&token[0]&&runtime.hasAlertRegion()&&runtime.time().valid&&WiFi.status()==WL_CONNECTED;
-    if(!runtime.busy()&&(!alertTransportReady||runtime.alertDueIn()>LocalAdmin::maximumTransactionMs)){
+    if(localAdmin.active()&&localAdminWindowSafe(runtime.busy(),alertTransportReady,
+                                                 runtime.alertDueIn(),LocalAdmin::maximumTransactionMs)){
         const uint32_t started=millis();localAdmin.handle();recordDuration(started,maxAdminMs,diagnostics.maxAdminCycleMs);serviceForeground();
     }
+    network();
+    serviceForeground();
     if(uint32_t(millis()-lastDiagnostic)>=60000){lastDiagnostic=millis();Serial.printf("heap=%u maxBlock=%u drawGapMaxMs=%lu alertMaxMs=%lu weatherMaxMs=%lu adminMaxMs=%lu\n",ESP.getFreeHeap(),ESP.getMaxFreeBlockSize(),static_cast<unsigned long>(maxDrawGap),static_cast<unsigned long>(maxAlertMs),static_cast<unsigned long>(maxWeatherMs),static_cast<unsigned long>(maxAdminMs));}
 #if GD_RECOVERY_PRIVATE && defined(GD_RECOVERY_UNIFIED) && GD_RECOVERY_UNIFIED
     recoveryCore.observeNormal(ready&&WiFi.status()==WL_CONNECTED&&WiFi.localIP()!=IPAddress(0,0,0,0));

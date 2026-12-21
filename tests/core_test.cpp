@@ -29,6 +29,10 @@ int main() {
     check(clock.read(200).utcSeconds == 1795854059, "corrected wall time");
     ClockCore reboot;
     check(!reboot.read(10000).valid, "new boot does not restore false time");
+    check(localAdminWindowSafe(false,true,5001,5000), "LocalAdmin gets only a safe pre-alert window");
+    check(!localAdminWindowSafe(false,true,5000,5000), "LocalAdmin yields at the alert transaction boundary");
+    check(!localAdminWindowSafe(true,false,0,5000), "LocalAdmin never runs during an active runtime job");
+    check(localAdminWindowSafe(false,false,0,5000), "LocalAdmin remains available when alert transport is disabled");
     NetworkScheduler n;
     check(n.start(0, false, true).job == Job::None, "offline no request");
     check(n.start(0, true, false).job == Job::None, "no TLS before time ready");

@@ -3,6 +3,12 @@
 namespace geekdesk {
 enum class Job : uint8_t { None, Alert, Weather };
 struct Request { Job job; uint64_t id; uint64_t deadline; };
+// Do not start a potentially blocking LocalAdmin TLS transaction inside a live
+// runtime job or when it could consume the alert request's reserved window.
+inline bool localAdminWindowSafe(bool runtimeBusy, bool alertTransportReady,
+                                 uint64_t alertDueInMs, uint64_t transactionBudgetMs) {
+    return !runtimeBusy && (!alertTransportReady || alertDueInMs > transactionBudgetMs);
+}
 class NetworkScheduler {
 public:
     // Deadlines are cancellation requests, not evidence that a socket is closed.
