@@ -18,6 +18,7 @@
 #include <geekdesk/RecoveryCore.h>
 #include <geekdesk/WifiJournalFs.h>
 #include <geekdesk/UnifiedBoot.h>
+#include <geekdesk/HttpResponsePolicy.h>
 
 using namespace geekdesk;
 namespace {
@@ -254,20 +255,24 @@ Response fetch(const Request& job,const char* url,bool auth){
         else logBoot(F("Open-Meteo: TLS MFLN 4096 не узгоджено; відповідь відхилено"));
     }
     if(useMfln)Serial.printf("weather HTTPS: status=%d connected=%u mfln4096=%u heap=%u maxBlock=%u\n",code,unsigned(connectionAlive),unsigned(mflnOk),unsigned(ESP.getFreeHeap()),unsigned(ESP.getMaxFreeBlockSize()));
-    const auto age=http.header("Age");if(age.length()){r.meta.cacheAgeKnown=true;r.meta.cacheAgeSeconds=1;bool digits=true;for(unsigned i=0;i<age.length();++i)if(age[i]!='0')digits=false;if(digits)r.meta.cacheAgeSeconds=0;}
+    const auto age=http.header("Age");
     const int length=http.getSize();const auto encoding=http.header("Content-Encoding");const auto transfer=http.header("Transfer-Encoding");
     const bool hasContentLength=http.hasHeader("Content-Length");
     const auto contentLength=http.header("Content-Length");
     const bool hasTransferEncoding=http.hasHeader("Transfer-Encoding");
-    const auto framing=classifyAlertsInUaBodyFraming(hasContentLength,contentLength.c_str(),length,hasTransferEncoding);
-    const bool fixedLength=framing==AlertsInUaBodyFraming::ContentLength;
-    const bool closeDelimited=auth&&framing==AlertsInUaBodyFraming::CloseDelimited;
-    const bool identityEncoding=!encoding.length()||encoding=="identity";
-    const bool chunkedWeather=!auth&&hasTransferEncoding&&!hasContentLength&&transfer.equalsIgnoreCase("chunked");
+    const HttpResponsePolicy response=classifyHttpResponse(code,hasContentLength,contentLength.c_str(),length,
+        hasTransferEncoding,transfer.c_str(),encoding.c_str(),!auth,auth,AlertsInUaDecoder::maxBody,
+        age.length()!=0,age.c_str());
+    r.meta.cacheAgeKnown=response.cacheAgeKnown;r.meta.cacheAgeSeconds=response.cacheAgeSeconds;
+    const auto framing=response.framing;
+    const bool fixedLength=framing==HttpBodyFraming::ContentLength;
+    const bool closeDelimited=framing==HttpBodyFraming::CloseDelimited;
+    const bool chunkedWeather=!auth&&framing==HttpBodyFraming::Chunked;
+    const bool identityEncoding=response.identityEncoding;
     if(useMfln)Serial.printf("Open-Meteo framing: code=%d parsedLength=%d hasLength=%u headerLength=%u hasTransfer=%u chunked=%u encodingIdentity=%u agePresent=%u framing=%u mfln=%u alive=%u\n",code,length,unsigned(hasContentLength),unsigned(contentLength.length()!=0),unsigned(hasTransferEncoding),unsigned(chunkedWeather),unsigned(identityEncoding),unsigned(r.meta.cacheAgeKnown),unsigned(framing),unsigned(mflnOk),unsigned(connectionAlive));
     // Alerts.in.ua uses HTTP/1.0 and may delimit an identity body by connection close.
     // Weather accepts exact Content-Length or a single bounded chunked identity body.
-    if(mflnOk&&code==200&&(fixedLength||closeDelimited)&&identityEncoding&&!transfer.length()){
+    if(mflnOk&&response.bodyAccepted()&&(fixedLength||closeDelimited)){
         auto* stream=http.getStreamPtr();
         if(fixedLength){
             while(stream&&r.size<size_t(length)&&!runtime.cancelled()){
@@ -294,7 +299,7 @@ Response fetch(const Request& job,const char* url,bool auth){
             r.meta.completeBody=peerClosed&&!overflow&&r.size>0&&!runtime.cancelled();
         }
         body[r.size]=0;
-    }else if(mflnOk&&code==200&&chunkedWeather&&identityEncoding){
+    }else if(mflnOk&&response.bodyAccepted()&&chunkedWeather){
         BoundedBodyStream sink(body,sizeof(body)-1);
         const int written=http.writeToStream(&sink);
         r.size=sink.size();
