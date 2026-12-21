@@ -1,7 +1,9 @@
-Warning: truncated output (original token count: 12091)
-Total output lines: 207
+Warning: truncated output (original token count: 12262)
+Total output lines: 209
 
 # Журнал змін
+
+**Stage 8C.25 — один HomeView розклад.** Прибрано невикористаний 30-хвилинний таймер логотипа й окремий планувальник нагадування про тривогу. Тести тепер перевіряють тільки фактичний рівний 200-секундний цикл із Головною між десятисекундними картками погоди, логотипа й повноекранної тривоги. Native/UBSan: 557/557; ESP8266 target build і LittleFS readback 11/11 пройшли. Gate=0; C25 не встановлено. [Звіт](STAGE-8C.25-REPORT.md).
 
 **Stage 8C.24 — помітна айдентика й доступні локальні екрани.** Знак коледжу на Головній збільшено з 22 до 32 px; актуальний повноекранний рендер додано до read-only галереї LocalAdmin як автоматичну заставку. Діагностика підтримує системні світлу/темну палітри, збільшений текст, 44 px кнопку, семантичні пари назва/значення та high-contrast/forced-colors режими. Native і UBSan: 557/557; PNG і LittleFS staging тести: 3/3 кожні; ізоляція PlatformIO: 2/2; JS обох сторінок синтаксично перевірено. ESP8266 target build PASS: firmware 635 360 Б, app slot 631 211/1 044 464 Б, IRAM 28 915/32 768 Б, static DRAM 45 456 Б; LittleFS readback 11/11. Gate=0; C24 не встановлено; `HTTPClient::GET()` лишається синхронним. [Звіт](STAGE-8C.24-REPORT.md).
 
@@ -47,7 +49,29 @@ Total output lines: 207
 
 **Stage 8B.7 — історичний SOURCE NOT APPROVED.** Product Design Review: аудит Faces, попереджень і вебпанелі; уточнений ритм Weather, композиція прогнозу, незалежне перемальовування модулів, mobile DOM/visual order і доступність довгого preview. Native/UBSan 563/563, Python 49+84, HTTP/DOM 58/58; 35 кадрів незмінні й 11 оновлені. Target BLOCKED_TOOLCHAIN. Build-only `python3 tools/build_product_review.py` з наявною Release Authority. [Звіт](STAGE-8B.7-REPORT.md), [галерея](design/preview.html). Фізичне встановлення заблоковано.
 
-**Stage 8B.6 — історичний SOURCE NOT APPROVED.** Personalization: чотири Faces, основний та нічн…5091 tokens truncated…ресійні тести планувальника і рендерера.
+**Stage 8B.6 — історичний SOURCE NOT APPROVED.** Personalization: чотири Faces, основний та нічний вибір, ротація 2/4, GDS7/v2 із читанням v1, спільний Web Control Center. Native/UBSan 543, Python 49+84, HTTP/DOM 54/54, 36 незмінних + 10 нових кадрів. Target BLOCKED_TOOLCHAIN. Build-only `python3 tools/build_personalization.py`. [Звіт](STAGE-8B.6-REPORT.md), [галерея](design/preview.html). Фізичне встановлення заблоковано.
+
+
+**Stage 8B.5 — історичний SOURCE NOT APPROVED.** Web Control Center: адаптивна macOS-inspired навігація, каталог прев’ю Digital/Weather, ніч/тривоги, незалежний знімок стану, контроль незбережених змін, збереження чернетки при конфлікті. Native/UBSan PASS, Python 49+84, HTTP/DOM 44/44. Target BLOCKED_TOOLCHAIN. Build-only `python3 tools/build_control_center.py` із наявною Release Authority. [Звіт](STAGE-8B.5-REPORT.md), [галерея](design/preview.html). 8B.6 — Personalization (Analog/Modular і реальний вибір Face). Фізичний запис заблоковано.
+
+**Stage 8B.4.1 — історичний SOURCE NOT APPROVED.** HomeView-inspired GeekDesk Faces: Digital/Weather, спільний renderer 10 погодн…4262 tokens truncated…альний 0.1.0 не знайдено; це не збірка прошивки.
+
+## Stage 3 — Display Integration Candidate (2026-11-28)
+- Додано рендерер RGB565, маски гліфів Inter, адаптер-кандидат TFT_eSPI, фактичні нативні рендери 240 × 240.
+- Часткове оновлення цифр, дати, погоди й статусу; нічний режим та пріоритет тривоги.
+- 21 нова нативна перевірка, 91 загалом. Не для прошивання.
+
+## Stage 4 — Weather (2026-11-28)
+- Модель погоди, кеш, декодер Open-Meteo та кандидат ArduinoJson 6.
+- Погодний екран, градієнт RGB565, нічний режим, спільний кеш годинника й погодного екрана.
+- Захист від застарілих відповідей, неправильних одиниць/типів, зміни міста, прострочених годин; незалежні повідомлення stale/unknown.
+- 43 нові нативні перевірки, 134 загалом; UBSan для 43 погодних перевірок.
+- Реальна мережа, TLS та firmware.bin не перевірені. Не для прошивання.
+
+## Stage 5 — Air Alert Integration Candidate (2026-11-28)
+- Додано строгий декодер карти v2 та сервіс AlertService з перевіркою ідентичності запиту, UID, метаданих HTTP, дедлайну, меж тіла та локального часу отримання.
+- Виправлено зникнення застарілого часткового/жовтого попередження, збережено червону тривогу до явного N.
+- Червоні та бурштинові екрани, окремі stale-представлення; нативні PNG, регресійні тести планувальника і рендерера.
 - Транспорт, токен, повний каталог, firmware build та апаратна перевірка залишаються відкритими. Не для прошивання.
 
 ## Stage 6 — Control Center (2026-11-28)

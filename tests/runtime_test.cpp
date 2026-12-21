@@ -80,10 +80,7 @@ int main(){
     reconnect.tick(5001,false);reconnect.tick(5002,true);
     check(reconnect.cancelled()&&!reconnect.completeAlert(refresh,meta,clear.data(),clear.size()),"late clear after reconnect rejected");
     check(reconnect.alertView().warning&&!reconnect.alertView().current,"cancelled clear preserves warning");
-    Settings faces;faces.face=Face::Analog;check(selectedScreen(faces,false,0)==Screen::Analog,"fixed analog preference");faces.nightFace=Face::Modular;check(selectedScreen(faces,true,0)==Screen::Modular,"night face overrides fixed selection");faces.rotate=true;faces.rotationSeconds=10;faces.rotationSet=1;check(selectedScreen(faces,false,0)==Screen::Clock&&selectedScreen(faces,false,10000)==Screen::Weather&&selectedScreen(faces,false,20000)==Screen::Analog&&selectedScreen(faces,false,30000)==Screen::Modular&&selectedScreen(faces,false,40000)==Screen::Clock,"four face cycle");check(selectedScreen(faces,true,20000)==Screen::Modular,"night override wins over rotation");faces.nightFace=Face::Follow;check(selectedScreen(faces,true,20000)==Screen::Analog,"follow inherits rotation");faces.rotationSet=0;check(selectedScreen(faces,false,20000)==Screen::Clock,"legacy pair unchanged");
-    check(collegeLogoDue(collegeLogoFirstAtMs)&&selectedScreen(faces,false,collegeLogoFirstAtMs)==Screen::CollegeLogo,"college logo appears on schedule");
-    check(collegeLogoDue(collegeLogoFirstAtMs+collegeLogoDurationMs-1)&&!collegeLogoDue(collegeLogoFirstAtMs+collegeLogoDurationMs),"college logo display window is bounded");
-    check(selectedScreen(faces,false,collegeLogoFirstAtMs+collegeLogoPeriodMs)==Screen::CollegeLogo&&selectedScreen(faces,false,collegeLogoFirstAtMs+collegeLogoPeriodMs+collegeLogoDurationMs)==Screen::Clock,"college logo repeats every 30 minutes");
+    Settings faces;faces.face=Face::Analog;check(preferredFaceScreen(faces,false,0)==Screen::Analog,"fixed analog preference");faces.nightFace=Face::Modular;check(preferredFaceScreen(faces,true,0)==Screen::Modular,"night face overrides fixed selection");faces.rotate=true;faces.rotationSeconds=10;faces.rotationSet=1;check(preferredFaceScreen(faces,false,0)==Screen::Clock&&preferredFaceScreen(faces,false,10000)==Screen::Weather&&preferredFaceScreen(faces,false,20000)==Screen::Analog&&preferredFaceScreen(faces,false,30000)==Screen::Modular&&preferredFaceScreen(faces,false,40000)==Screen::Clock,"four face cycle");check(preferredFaceScreen(faces,true,20000)==Screen::Modular,"night override wins over rotation");faces.nightFace=Face::Follow;check(preferredFaceScreen(faces,true,20000)==Screen::Analog,"follow inherits rotation");faces.rotationSet=0;check(preferredFaceScreen(faces,false,20000)==Screen::Clock,"legacy pair unchanged");
     View activeAlert{State::Active,true,true,true,State::Active,ThreatLevel::Red};
     check(presentation(activeAlert,Screen::CollegeLogo,false,80,5).screen==Screen::Warning,"active alert preempts college logo");
     HomeViewScreenSchedule cards;
@@ -95,6 +92,10 @@ int main(){
     check(cards.update(activeAlert,410000)==Screen::Clock&&cards.update(activeAlert,600000)==Screen::Warning,"HomeView repeats the full-screen warning in the third equal slot");
     View clearAlert{State::Clear,true,false,false,State::Clear,ThreatLevel::Unknown};
     check(cards.update(clearAlert,600001)==Screen::Clock&&cards.update(clearAlert,800000)==Screen::Weather&&cards.update(clearAlert,1000000)==Screen::CollegeLogo,"cleared-warning cycle alternates weather and the logo");
+    HomeViewScreenSchedule calm;
+    check(calm.update(clearAlert,0)==Screen::Clock&&calm.update(clearAlert,59999)==Screen::Clock,"Home remains the default before the first card");
+    check(calm.update(clearAlert,60000)==Screen::Weather&&calm.update(clearAlert,69999)==Screen::Weather&&calm.update(clearAlert,70000)==Screen::Clock,"weather card has a ten-second window");
+    check(calm.update(clearAlert,260000)==Screen::CollegeLogo&&calm.update(clearAlert,269999)==Screen::CollegeLogo&&calm.update(clearAlert,270000)==Screen::Clock,"college logo alternates in the next equal slot");
     Runtime preferred;preferred.tick(0,false);faces.rotate=false;check(preferred.configure(faces)&&preferred.frame(calendar).policy.screen==Screen::Analog,"runtime uses fixed selected face without valid time");
     std::cout<<checks<<" runtime checks passed\n";
 }

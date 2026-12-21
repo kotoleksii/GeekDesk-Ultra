@@ -1,7 +1,9 @@
-Warning: truncated output (original token count: 11539)
-Total output lines: 189
+Warning: truncated output (original token count: 11748)
+Total output lines: 191
 
 # Журнал QA
+
+**Stage 8C.25 — один HomeView розклад.** Прибрано мертвий 30-хвилинний таймер логотипа та дубльований планувальник нагадувань про тривогу; єдиним джерелом повноекранної ротації лишився `HomeViewScreenSchedule`. У тестах закріплено Головну до першої картки, погоду на 60–70-й секунді та логотип у наступному рівному слоті. Native й UBSan: 557/557; ізольований PlatformIO: 2/2; target build PASS, LittleFS readback 11/11. Gate=0, фізичної перевірки й запису Flash не було; `HTTPClient::GET()` лишається синхронним. [Звіт](STAGE-8C.25-REPORT.md).
 
 **Stage 8C.24 — помітна айдентика й доступні локальні екрани.** Знак коледжу на Головній збільшено з 22 до 32 px; актуальний повноекранний рендер додано до read-only галереї LocalAdmin як автоматичну заставку. Діагностика підтримує системні світлу/темну палітри, збільшений текст, 44 px кнопку, семантичні пари назва/значення та high-contrast/forced-colors режими. Native і UBSan: 557/557; PNG і LittleFS staging тести: 3/3 кожні; тести ізольованого PlatformIO: 2/2; JS обох сторінок синтаксично перевірено. ESP8266 target build PASS: firmware 635 360 Б, app slot 631 211/1 044 464 Б, IRAM 28 915/32 768 Б, static DRAM 45 456/81 920 Б; LittleFS readback 11/11. Gate=0; C24 не встановлено; `HTTPClient::GET()` лишається синхронним. [Звіт](STAGE-8C.24-REPORT.md).
 
@@ -48,7 +50,29 @@ Total output lines: 189
 
 **Stage 8B.5 — історичний SOURCE NOT APPROVED.** Web Control Center: адаптивна macOS-inspired навігація, каталог прев’ю Digital/Weather, ніч/тривоги, незалежний знімок стану, контроль незбережених змін, збереження чернетки при конфлікті. Native/UBSan PASS, Python 49+84, HTTP/DOM 44/44. Target BLOCKED_TOOLCHAIN. Build-only `python3 tools/build_control_center.py` із наявною Release Authority. [Звіт](STAGE-8B.5-REPORT.md), [галерея](design/preview.html). 8B.6 — Personalization (Analog/Modular і реальний вибір Face). Фізичний запис заблоковано.
 
-**Stage 8B.4.1 — історичний SOURCE NOT APPROVED.** HomeView-inspired GeekDesk Faces: Digital/Weather, спільний renderer 10 погодних символів, температура Light 70 px, оригінальне поле атмосфери 3 721 Б і композиція прогнозу зі змішаним фоном…4539 tokens truncated…локальну збірку, size/buildfs та локальну валідацію; цілей запису в ньому немає.
+**Stage 8B.4.1 — історичний SOURCE NOT APPROVED.** HomeView-inspired GeekDesk Faces: Digital/Weather, спільний renderer 10 погодних символів, температура Light 70 px, оригінальне поле атмосфери 3 721 Б і композиція прогнозу зі змішаним фоном. Native/UBSan PASS (43 display, 59 weather), Python 49+84, Web 30/30; 36 нативних PNG, 11 попереджувальних кадрів + weather-alert незмінні. Target BLOCKED_TOOLCHAIN. Build-only `python3 tools/build_homeview_design.py` із наявною Release Authority. [Галерея](design/preview.html), [звіт](STAGE-8B.4.1-REPORT.md). Analog/Modular — наступні, не реалізовані. Фізичний запис заблоковано.
+
+**Stage 8B.4 — історичний SOURCE NOT APPROVED.** Weather Experience: атмосферні RGB565 градієнти, 10 оригінальних згладжених символів, спільні токени, незалежний нижній блок статусів. Native/UBSan PASS (43 display, 54 weather), Python 49+84, Web 30/30. Target BLOCKED_TOOLCHAIN. Build-only `python3 tools/build_weather_experience.py` з наявною Release Authority. [Галерея](design/preview.html), [звіт](STAGE-8B.4-REPORT.md).
+
+**Stage 8B.3 — історичний SOURCE NOT APPROVED.** Clock Experience: Inter Display SemiBold 78 px, центрован…3748 tokens truncated…n 28/28, HTTP/offline DOM 22/22. Target build BLOCKED (PlatformIO відсутній). Див. STAGE-8A-REPORT.md і QA-*-stage8A-2026-12-02.log.
+
+## Stage 7C — 2026-12-02
+
+- Нативні C++11: 410/410, включно з одним scoped probe та одним тестом очищення секретного буфера; `QA-native-stage7C-2026-12-02.log`.
+- UBSan: 410/410, `QA-ubsan-stage7C-2026-12-02.log`.
+- Python: 28/28, `QA-python-stage7C-2026-12-02.log`.
+- HTTP/offline DOM Chromium: 22/22, `QA-web-stage7C-2026-12-02.log`. Це хостова демонстрація, не реальний HTTPS пристрою.
+- ESP8266: BLOCKED (PlatformIO відсутній), `QA-target-stage7C-2026-12-02.log`. Нових `.bin` немає.
+- Live API, апаратне тестування, фактичне зношення Flash, піковий heap та відновлення живлення не перевірені.
+
+## Результат збірки та пам’яті
+
+- `firmware.bin`: 566,448 Б; SHA-256 `c028cdef42caf88779f8342b58bfd6e329cff4305014660f585c42dbda15646b`.
+- Flash-секції лінкера: 562,303 / 1,044,464 Б; залишок профільного слота — 482,161 Б. Це не підтверджує OTA-сумісність фізичного пристрою.
+- IRAM: 28,915 / 32,768 Б; залишок — 3,853 Б.
+- Статичні DRAM-секції: 43,236 / 81,920 Б; `.noinit` — ще 56 Б. Runtime heap під Wi-Fi/TLS не виміряний.
+- LittleFS образ: 1,024,000 Б; шість allowlist-файлів пройшли readback-звірку. Payload мітки часу нормалізовані, але SHA повного образу змінюється через timestamp кореня `mklittlefs`.
+- Повторювана команда: `PLATFORMIO_CORE_DIR=/private/tmp/geekdesk-platformio-core PIO=/private/tmp/geekdesk-platformio-venv/bin/pio ./build-candidate.sh`. Скрипт виконує лише локальну збірку, size/buildfs та локальну валідацію; цілей запису в ньому немає.
 - `pio run -t clean` після повної збірки й наступний повторний target build дали однаковий firmware SHA-256; логи: `QA-target-stage7B-clean-ukrainealarm-2026-11-29.log` і `QA-target-stage7B-repeat-ukrainealarm-2026-11-29.log`.
 
 ## Автоматизовані перевірки
