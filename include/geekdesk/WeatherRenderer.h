@@ -37,7 +37,7 @@ public:
         std::snprintf(m.city,sizeof(m.city),"%s",city?city:"Запоріжжя");
         if(v.known){m.count=v.sample.count>5?5:v.sample.count;for(unsigned i=0;i<m.count;++i){auto& slot=m.hours[i];const auto& h=v.sample.hours[i];slot.temperature=h.temperature;slot.sky=h.sky;slot.day=h.day;slot.pop=h.precipitation;uint8_t hr=0;slot.hour=localHour&&localHour(h.utc,v.sample.utcOffset,hr)&&hr<24?int8_t(hr):-1;}}
         if(valid_&&same(m,last_))return;
-        const bool footerOnly=valid_&&sameContent(m,last_);
+        const bool footerOnly=valid_&&sameWeatherContent(m,last_);
         last_=m;valid_=true;r_.invalidate();
         // Background spans are emitted directly. The row buffer remains 160 bytes for text.
         for(int y=footerOnly?display::weatherFooterTop:0;y<240;++y)for(int x=0;x<240;x+=80){for(int i=0;i<80;++i)r_.row_[i]=bg(x+i,y);r_.s_.span(x,y,r_.row_,80);}
@@ -63,8 +63,8 @@ private:
     struct Slot{int16_t temperature=0;Condition sky=Condition::Unknown;int8_t hour=-1,pop=-1;bool day=false;};
     struct Model{char city[96]{},alertStatus[48]{};bool known=false,fresh=false,daily=false,day=false,night=false;Pixel alertColor=display::caution;Condition sky=Condition::Unknown;int16_t temperature=0,feels=0,low=0,high=0;uint8_t count=0;Slot hours[5];};
     DisplayRenderer& r_;Model last_;bool valid_=false;
-    static bool same(const Model& a,const Model& b){return a.fresh==b.fresh&&sameContent(a,b);}
-    static bool sameContent(const Model& a,const Model& b){if(std::strcmp(a.city,b.city)||std::strcmp(a.alertStatus,b.alertStatus)||a.alertColor!=b.alertColor||a.known!=b.known||a.daily!=b.daily||a.day!=b.day||a.night!=b.night||a.sky!=b.sky||a.temperature!=b.temperature||a.feels!=b.feels||a.low!=b.low||a.high!=b.high||a.count!=b.count)return false;for(unsigned i=0;i<a.count;++i){const auto& x=a.hours[i];const auto& y=b.hours[i];if(x.temperature!=y.temperature||x.sky!=y.sky||x.hour!=y.hour||x.pop!=y.pop||x.day!=y.day)return false;}return true;}
+    static bool same(const Model& a,const Model& b){return a.fresh==b.fresh&&a.alertColor==b.alertColor&&std::strcmp(a.alertStatus,b.alertStatus)==0&&sameWeatherContent(a,b);}
+    static bool sameWeatherContent(const Model& a,const Model& b){if(std::strcmp(a.city,b.city)||a.known!=b.known||a.daily!=b.daily||a.day!=b.day||a.night!=b.night||a.sky!=b.sky||a.temperature!=b.temperature||a.feels!=b.feels||a.low!=b.low||a.high!=b.high||a.count!=b.count)return false;for(unsigned i=0;i<a.count;++i){const auto& x=a.hours[i];const auto& y=b.hours[i];if(x.temperature!=y.temperature||x.sky!=y.sky||x.hour!=y.hour||x.pop!=y.pop||x.day!=y.day)return false;}return true;}
     static DisplayRenderer::Font temperatureFont(){return {kWeatherGlyphs,sizeof(kWeatherGlyphs)/sizeof(Glyph),kWeatherPixels};}
     static void formatTemp(char* b,size_t n,int16_t t){if(t<0)std::snprintf(b,n,"−%d°",-int(t));else std::snprintf(b,n,"%d°",int(t));}
     // Interpolate a small immutable cloud field; no heap or framebuffer.
