@@ -34,7 +34,7 @@ The subsequent five-minute C34 device run did not accept Alerts.in.ua or Open-Me
 - Public app slot: **633,195 / 1,044,464 bytes**; IRAM **28,915 / 32,768 bytes**; static DRAM **45,536 bytes** plus `.noinit` **56 bytes**.
 - Public LittleFS: **1,024,000 bytes**; all **11** allowlisted public files passed readback. Its root timestamp makes the complete image hash vary between builds.
 - A separate gate-one C34 firmware was built outside the source tree for review: **637,344 bytes**, SHA-256 `022b685668d67da31c2fe5eecd833fb4a5c243148ca98e69937bc9a4b3981643`. It is not included in the public source package or GitHub. `platformio.ini` remains gate zero.
-- Build warning remains: the TFT library reports `TOUCH_CS` is not defined. The display's actual CS wiring is still unconfirmed.
+- Build warning: TFT_eSPI reports that `TOUCH_CS` is undefined (touch functions are unavailable). The separate physical TFT CS wiring is still unconfirmed.
 
 ## Production blockers
 
