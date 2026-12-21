@@ -78,7 +78,8 @@ void persistWarning(){
 void draw(){
     auto f=runtime.frame(calendar);
     if(f.policy.brightness!=lastBrightness){analogWrite(backlight,100-f.policy.brightness);lastBrightness=f.policy.brightness;}
-    renderer->render(f.display,f.weather,runtime.settings().city,f.policy.screen,f.policy.nightTint,forecastHour);
+    renderer->render(f.display,f.weather,runtime.settings().city,f.policy.screen,f.policy.nightTint,forecastHour,
+                     f.policy.allowAlertOverride);
 }
 // Foreground checkpoints only: never render or re-enter HTTP from a TLS callback.
 void serviceForeground(bool forceDraw=false){

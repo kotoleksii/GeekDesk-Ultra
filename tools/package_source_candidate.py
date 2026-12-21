@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create and verify a clean, non-installable Stage 8C.13 source archive."""
+"""Create and verify a clean, non-installable Stage 8C.14 source archive."""
 from __future__ import annotations
 
 import argparse
@@ -12,8 +12,8 @@ import zipfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-ARCHIVE_PREFIX = "GeekDesk-Ultra-Stage8C.13-Source-Candidate-NOT-APPROVED"
-MANIFEST_NAME = "SOURCE-SHA256SUMS-8C13.txt"
+ARCHIVE_PREFIX = "GeekDesk-Ultra-Stage8C.14-Source-Candidate-NOT-APPROVED"
+MANIFEST_NAME = "SOURCE-SHA256SUMS-8C14.txt"
 DEFAULT_ARCHIVE = f"{ARCHIVE_PREFIX}.zip"
 EXCLUDED_DIRS = {".git", ".pio", "artifacts", "__pycache__", "__MACOSX"}
 EXCLUDED_BASENAMES = {
@@ -44,6 +44,8 @@ def sha256(data: bytes) -> str:
 
 def is_excluded(relative: Path) -> bool:
     if any(part in EXCLUDED_DIRS or part.startswith(".geekdesk-") for part in relative.parts):
+        return True
+    if relative.suffix.lower() == ".zip" and relative.name.startswith("GeekDesk-Ultra-Stage"):
         return True
     if relative.name in EXCLUDED_BASENAMES:
         return True
@@ -81,10 +83,10 @@ def collect_files(archive: Path, sidecar: Path) -> list[Path]:
 
 def make_manifest(files: list[Path]) -> bytes:
     lines = [
-        "# SHA-256 manifest for the Stage 8C.13 source candidate archive.",
+        "# SHA-256 manifest for the Stage 8C.14 source candidate archive.",
         "# Hashes cover archived files except this manifest itself.",
         "# Generated .pio/artifacts, previous-stage manifests, OS caches and private credentials are excluded.",
-        "# From the extracted package root, verify with: shasum -a 256 -c SOURCE-SHA256SUMS-8C12.txt",
+        "# From the extracted package root, verify with: shasum -a 256 -c SOURCE-SHA256SUMS-8C14.txt",
     ]
     for path in files:
         relative = path.relative_to(ROOT).as_posix()
@@ -94,7 +96,7 @@ def make_manifest(files: list[Path]) -> bytes:
 
 def make_archive(files: list[Path], manifest: bytes, archive: Path) -> None:
     archive.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(prefix=".stage8c12-source-", suffix=".zip", dir=archive.parent, delete=False) as handle:
+    with tempfile.NamedTemporaryFile(prefix=".stage8c14-source-", suffix=".zip", dir=archive.parent, delete=False) as handle:
         temporary = Path(handle.name)
     try:
         with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as package:

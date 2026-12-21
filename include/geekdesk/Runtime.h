@@ -7,7 +7,7 @@ namespace geekdesk {
 struct RuntimeFrame {
     DisplayData display;
     WeatherView weather;
-    Presentation policy{Screen::Clock,80,false};
+    Presentation policy{Screen::Clock,80,false,false};
 };
 using LocalCalendar = bool (*)(uint64_t,DisplayData&);
 // Single owner of request IDs, cached observations and screen selection.
@@ -69,13 +69,14 @@ public:
         std::snprintf(f.display.territory,sizeof(f.display.territory),"%s",settings_.territory==12?"Запорізька область":"Територію не обрано");
         f.weather=weather_.view(now_,t.utcSeconds,online_,t.valid);
         const bool night=nightAt(settings_,f.display.timeValid,uint16_t(f.display.hour*60+f.display.minute));
-        const auto preferred=selectedScreen(settings_,night,now_);
+        const auto preferred=preferredFaceScreen(settings_,night,now_);
+        const Screen scheduled=homeViewSchedule_.update(f.display.alert,now_);
         f.policy=presentation(f.display.alert,preferred,night,settings_.dayBrightness,settings_.nightBrightness,
-                              warningScreenSchedule_.update(f.display.alert,now_));
+                              scheduled==Screen::Warning,scheduled);
         return f;
     }
 private:
     bool matches(const Request& r,Job j)const{auto a=scheduler_.active();return r.job==j&&a.job==j&&r.id&&r.id==a.id&&r.deadline==a.deadline;}
-    MonotonicClock mono_;ClockCore clock_;NetworkScheduler scheduler_;AlertService alerts_;WeatherCache weather_;Settings settings_;AlertPoll poll_{};WarningScreenSchedule warningScreenSchedule_;uint64_t now_=0;bool online_=false;
+    MonotonicClock mono_;ClockCore clock_;NetworkScheduler scheduler_;AlertService alerts_;WeatherCache weather_;Settings settings_;AlertPoll poll_{};HomeViewScreenSchedule homeViewSchedule_;uint64_t now_=0;bool online_=false;
 };
 }

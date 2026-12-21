@@ -26,10 +26,14 @@ class WeatherRenderer {
 public:
     explicit WeatherRenderer(DisplayRenderer& renderer):r_(renderer){}
     void invalidate(){valid_=false;}
-    void render(const DisplayData& clock,const WeatherView& v,const char* city,bool night,LocalHour localHour){
+    void render(const DisplayData& clock,const WeatherView& v,const char* city,bool night,LocalHour localHour,bool allowAlertOverride=false){
         // Safety invariant: even a direct weather render cannot hide an active warning.
-        if(clock.alert.warning){if(valid_)r_.invalidate();r_.render(clock,night);valid_=false;return;}
-        Model m; m.known=v.known;m.fresh=v.fresh;m.daily=v.daily;m.day=v.sample.day;m.sky=v.sample.sky;m.temperature=v.sample.temperature;m.feels=v.sample.feels;m.low=v.sample.low;m.high=v.sample.high;m.night=night;m.alertClear=clock.alert.current&&clock.alert.state==State::Clear;
+        if(clock.alert.warning&&!allowAlertOverride){if(valid_)r_.invalidate();r_.render(clock,night);valid_=false;return;}
+        Model m; m.known=v.known;m.fresh=v.fresh;m.daily=v.daily;m.day=v.sample.day;m.sky=v.sample.sky;m.temperature=v.sample.temperature;m.feels=v.sample.feels;m.low=v.sample.low;m.high=v.sample.high;m.night=night;
+        std::snprintf(m.alertStatus,sizeof(m.alertStatus),"%s",clock.alert.warning?DisplayRenderer::alertLabel(clock.alert):
+                      clock.alert.current&&clock.alert.state==State::Clear?"Тривоги немає":"Стан тривоги невідомий");
+        m.alertColor=clock.alert.warning?DisplayRenderer::alertAccent(clock.alert):
+                     clock.alert.current&&clock.alert.state==State::Clear?display::secondary(night):display::caution;
         std::snprintf(m.city,sizeof(m.city),"%s",city?city:"Запоріжжя");
         if(v.known){m.count=v.sample.count>5?5:v.sample.count;for(unsigned i=0;i<m.count;++i){auto& slot=m.hours[i];const auto& h=v.sample.hours[i];slot.temperature=h.temperature;slot.sky=h.sky;slot.day=h.day;slot.pop=h.precipitation;uint8_t hr=0;slot.hour=localHour&&localHour(h.utc,v.sample.utcOffset,hr)&&hr<24?int8_t(hr):-1;}}
         if(valid_&&same(m,last_))return;
@@ -52,15 +56,15 @@ public:
         const bool stale=m.known&&!m.fresh;
         const Pixel statusColor=night?muted:display::caution;
         r_.centered(stale?"Дані погоди неактуальні":"Open-Meteo",r_.small(),display::weatherFreshnessBaseline,stale?statusColor:muted);
-        r_.centered(m.alertClear?"Тривоги немає":"Стан тривоги невідомий",r_.small(),display::weatherAlertBaseline,m.alertClear?muted:statusColor);
+        r_.centered(m.alertStatus,r_.small(),display::weatherAlertBaseline,m.alertColor);
         r_.background_=nullptr;r_.backgroundContext_=nullptr;
     }
 private:
     struct Slot{int16_t temperature=0;Condition sky=Condition::Unknown;int8_t hour=-1,pop=-1;bool day=false;};
-    struct Model{char city[96]{};bool known=false,fresh=false,daily=false,day=false,night=false,alertClear=false;Condition sky=Condition::Unknown;int16_t temperature=0,feels=0,low=0,high=0;uint8_t count=0;Slot hours[5];};
+    struct Model{char city[96]{},alertStatus[48]{};bool known=false,fresh=false,daily=false,day=false,night=false;Pixel alertColor=display::caution;Condition sky=Condition::Unknown;int16_t temperature=0,feels=0,low=0,high=0;uint8_t count=0;Slot hours[5];};
     DisplayRenderer& r_;Model last_;bool valid_=false;
-    static bool same(const Model& a,const Model& b){return a.fresh==b.fresh&&a.alertClear==b.alertClear&&sameContent(a,b);}
-    static bool sameContent(const Model& a,const Model& b){if(std::strcmp(a.city,b.city)||a.known!=b.known||a.daily!=b.daily||a.day!=b.day||a.night!=b.night||a.sky!=b.sky||a.temperature!=b.temperature||a.feels!=b.feels||a.low!=b.low||a.high!=b.high||a.count!=b.count)return false;for(unsigned i=0;i<a.count;++i){const auto& x=a.hours[i];const auto& y=b.hours[i];if(x.temperature!=y.temperature||x.sky!=y.sky||x.hour!=y.hour||x.pop!=y.pop||x.day!=y.day)return false;}return true;}
+    static bool same(const Model& a,const Model& b){return a.fresh==b.fresh&&sameContent(a,b);}
+    static bool sameContent(const Model& a,const Model& b){if(std::strcmp(a.city,b.city)||std::strcmp(a.alertStatus,b.alertStatus)||a.alertColor!=b.alertColor||a.known!=b.known||a.daily!=b.daily||a.day!=b.day||a.night!=b.night||a.sky!=b.sky||a.temperature!=b.temperature||a.feels!=b.feels||a.low!=b.low||a.high!=b.high||a.count!=b.count)return false;for(unsigned i=0;i<a.count;++i){const auto& x=a.hours[i];const auto& y=b.hours[i];if(x.temperature!=y.temperature||x.sky!=y.sky||x.hour!=y.hour||x.pop!=y.pop||x.day!=y.day)return false;}return true;}
     static DisplayRenderer::Font temperatureFont(){return {kWeatherGlyphs,sizeof(kWeatherGlyphs)/sizeof(Glyph),kWeatherPixels};}
     static void formatTemp(char* b,size_t n,int16_t t){if(t<0)std::snprintf(b,n,"−%d°",-int(t));else std::snprintf(b,n,"%d°",int(t));}
     // Interpolate a small immutable cloud field; no heap or framebuffer.
@@ -110,14 +114,14 @@ private:
 class ScreenRenderer {
 public:
     explicit ScreenRenderer(Surface& s):clock_(s),weather_(clock_),faces_(clock_),logo_(clock_){}
-    void render(const DisplayData& d,const WeatherView& w,const char* city,Screen preferred,bool night,LocalHour hour){
+    void render(const DisplayData& d,const WeatherView& w,const char* city,Screen preferred,bool night,LocalHour hour,bool allowAlertOverride=false){
         const Screen screen=preferred==Screen::Warning?Screen::Warning:normalScreen(preferred);
         if(screen!=previous_){clock_.invalidate();weather_.invalidate();faces_.invalidate();logo_.invalidate();previous_=screen;}
         DisplayData data=d;
         data.weatherKnown=w.known;data.weatherFresh=w.fresh;data.temperature=w.sample.temperature;
         data.icon=weatherIcon(w.sample.sky,w.sample.day);
-        if(screen==Screen::CollegeLogo)logo_.render(data,night);
-        else if(screen==Screen::Weather)weather_.render(data,w,city,night,hour);
+        if(screen==Screen::CollegeLogo)logo_.render(data,night,allowAlertOverride);
+        else if(screen==Screen::Weather)weather_.render(data,w,city,night,hour,allowAlertOverride);
         else if(screen==Screen::Analog||screen==Screen::Modular)faces_.render(data,screen,night);
         else clock_.render(data,night,screen==Screen::Warning);
     }
