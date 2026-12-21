@@ -3,6 +3,7 @@
 #include "LittleFsStateStore.h"
 #include "Runtime.h"
 #include "Diagnostics.h"
+#include "DiagnosticsPage.h"
 #include "SensitiveBytes.h"
 #include "WifiDiagnostics.h"
 #include <Arduino.h>
@@ -335,6 +336,20 @@ private:
         if (headers(client, status, mime, length)) writeAll(client, reinterpret_cast<const uint8_t*>(body), length);
     }
 
+    void sendFlashText(BearSSL::WiFiClientSecure& client, int status, const char* mime, PGM_P body) {
+        const size_t length = strlen_P(body);
+        if (!headers(client, status, mime, length)) return;
+        uint8_t chunk[192];
+        size_t sent = 0;
+        while (sent < length && !expired(transactionDeadline_, millis())) {
+            size_t count = length - sent;
+            if (count > sizeof(chunk)) count = sizeof(chunk);
+            memcpy_P(chunk, body + sent, count);
+            if (!writeAll(client, chunk, count)) break;
+            sent += count;
+        }
+    }
+
     template <typename JsonDocumentType>
     void sendJson(BearSSL::WiFiClientSecure& client, int status, JsonDocumentType& document) {
         char body[768]; const size_t required = measureJson(document);
@@ -397,7 +412,7 @@ private:
         const ClockReading time = runtime_.time();
         const View alert = runtime_.alertView();
         document["device"] = "GeekMagic SmallTV Ultra";
-        document["firmware"] = "Кандидат Stage 8C.19";
+        document["firmware"] = "Кандидат Stage 8C.20";
         const bool online = WiFi.status() == WL_CONNECTED;
         document["wifi"] = online;
         document["wifiDisconnectsObserved"] = wifi_.disconnects();
@@ -488,6 +503,7 @@ private:
     void dispatch(BearSSL::WiFiClientSecure& client) {
         if (!std::strcmp(request_.method, "GET")) {
             if (!std::strcmp(request_.path, "/")) return sendStatic(client, "/www/index.html", "text/html; charset=utf-8");
+            if (!std::strcmp(request_.path, "/diagnostics")) return sendFlashText(client, 200, "text/html; charset=utf-8", diagnosticsPage);
             if (!std::strcmp(request_.path, "/assets/clock.png")) return sendStatic(client, "/www/assets/clock.png", "image/png");
             if (!std::strcmp(request_.path, "/assets/analog.png")) return sendStatic(client, "/www/assets/analog.png", "image/png");
             if (!std::strcmp(request_.path, "/assets/modular.png")) return sendStatic(client, "/www/assets/modular.png", "image/png");

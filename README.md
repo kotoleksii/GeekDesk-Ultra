@@ -1,6 +1,8 @@
-# GeekDesk Ultra — Stage 8C.19 runtime diagnostics
+# GeekDesk Ultra — Stage 8C.20 firmware-hosted diagnostics
 
-**Stage 8C.19 — runtime performance diagnostics.** LocalAdmin `/api/status` тепер показує найбільшу спостережену паузу екрана, цикли тривоги/погоди/адмінки та фази останніх HTTP запитів. Це дає цифри для наступної перевірки швидкодії; синхронний мережевий транспорт не змінювався. Target build PASS: firmware 629 696 Б, 625 539/1 044 464 Б у слоті, 28 915/32 768 Б IRAM, 45 424 Б static DRAM + 56 Б `.noinit`; LittleFS readback 10/10. На плату не записували. [Звіт](STAGE-8C.19-REPORT.md).
+**Stage 8C.20 — firmware-hosted performance page.** Діагностика відкривається на `https://<ip>/diagnostics`; сторінка зберігається у flash-коді, тому для її показу LittleFS оновлювати не потрібно. Вона отримує лише read-only `/api/status` на вимогу й не опитує пристрій у фоні. Target build PASS: firmware 634 176 Б, 630 019/1 044 464 Б у слоті, 28 915/32 768 Б IRAM, 45 440 Б static DRAM + 56 Б `.noinit`; публічний gate лишився 0. На плату не записували; це все ще кандидат, не для встановлення. [Звіт](STAGE-8C.20-REPORT.md).
+
+**Stage 8C.19 — runtime performance diagnostics.** `/api/status` отримав лічильники й фазові таймінги; C20 додає до них вбудовану сторінку. [Звіт](STAGE-8C.19-REPORT.md).
 
 **Stage 8C.18 — діагностика POST LocalAdmin.** Для `/api/settings` додано безпечний журнал відповіді й закриття. Валідний POST усе ще потребує перевірки на платі. [Звіт](STAGE-8C.18-REPORT.md).
 

@@ -1,5 +1,7 @@
 # Журнал змін
 
+**Stage 8C.20 — firmware-hosted diagnostics.** Додано окрему сторінку `https://<ip>/diagnostics`, вбудовану в програмну flash-пам’ять. Вона читає `/api/status` вручну/при відкритті, тому не вимагає оновлення LittleFS і не зачіпає Wi‑Fi, Alerts-токен чи сертифікати. HTML зберігається в PROGMEM, а HTTPS-відповідь надсилається блоками по 192 Б, щоб не додавати сторінку до статичної RAM. Target build PASS; пристрій не оновлювали.
+
 **Stage 8C.19 — runtime performance diagnostics.** `/api/status` передає накопичений максимум розриву між кадрами та циклів тривоги, погоди й LocalAdmin, а також фази останніх Alerts.in.ua/Open-Meteo запитів. Чутливі дані не додаються; мережевий графік і fail-closed правила не змінювались. Gate=0 target build і LittleFS readback пройшли. Вимірювання нової версії на пристрої ще немає.
 
 **Stage 8C.18 — LocalAdmin POST diagnostics.** Для POST `/api/settings` друкується лише статус, кількість байтів, прийнятих локальним TLS API, завершеність відповіді та тривалість обробки/закриття. Тіло й секрети не журналюються. Gate=0 target build і LittleFS readback пройшли; POST на платі не перевіряли.
