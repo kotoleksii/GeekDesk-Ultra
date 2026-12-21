@@ -44,9 +44,9 @@ constexpr int faceFooterTop=214,faceFooterBaseline=231,analogCenterY=105;
 constexpr Pixel weatherCardTint=rgb(10,19,32);
 constexpr unsigned weatherCardAlpha=6; // 4-bit opacity over the atmospheric field.
 constexpr Pixel weatherFooter=rgb(12,26,44);
-constexpr Pixel collegeNavy=rgb(0,35,94),collegeGold=rgb(255,182,0),collegeCopy=rgb(234,239,247);
-constexpr Pixel collegeNightNavy=rgb(0,15,42),collegeNightGold=rgb(164,119,23),collegeNightCopy=rgb(154,164,184);
-constexpr int collegeLogoCanvasSide=156,collegeLogoBadgeX=203,collegeLogoBadgeY=6,collegeLogoBadgeSide=28;
+constexpr Pixel collegeNavy=rgb(0,35,94),collegeGold=rgb(255,182,0);
+constexpr Pixel collegeNightNavy=rgb(0,15,42),collegeNightGold=rgb(164,119,23);
+constexpr int collegeLogoCanvasSide=240,collegeLogoBadgeX=203,collegeLogoBadgeY=6,collegeLogoBadgeSide=28;
 constexpr int collegeAlertPillX=18,collegeAlertPillY=220,collegeAlertPillWidth=204,collegeAlertPillHeight=18,collegeAlertBaseline=233;
 constexpr Pixel text(bool night){return night?nightForeground:foreground;}
 constexpr Pixel secondary(bool night){return night?nightMuted:muted;}

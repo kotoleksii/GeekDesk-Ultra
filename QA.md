@@ -1,5 +1,7 @@
 # Журнал QA
 
+**Stage 8C.17 — target build PASS; device visual check open.** 628 416 Б firmware (`2fe92f5b…`), 624 267/1 044 464 Б app slot, 28 915/32 768 Б IRAM, 45 064 Б static DRAM + 56 Б `.noinit`; LittleFS readback 10/10, SHA-256 `7e073a84…`. College Logo розширено до 240×240; тестові набори й Flash write не виконували. [Звіт](STAGE-8C.17-REPORT.md).
+
 **Stage 8C.16 — target build PASS; device timing capture open.** 628 704 Б firmware (`75825c60…`), 624 555/1 044 464 Б app slot, 28 915/32 768 Б IRAM, 45 144 Б static DRAM + 56 Б `.noinit`; LittleFS readback 10/10, SHA-256 `638309fb…`. Додано безсекретні таймінги `GET`, body, close і total для Alerts.in.ua та Open-Meteo. Нових вимірів із пристрою ще немає. Host suites не запускали; Flash не записували. [Звіт](STAGE-8C.16-REPORT.md).
 
 **Stage 8C.15 — target build PASS; device POST open.** 628 528 Б firmware (`a4e558c8…`), 624 371/1 044 464 Б app slot, 28 915/32 768 Б IRAM, 45 080 Б static DRAM + 56 Б `.noinit`; LittleFS readback 10/10. Прибрано зайвий ACK wait в LocalAdmin. POST з чинним CSRF і зовнішні блокування не перевіряли; пристрій не прошивали. [Звіт](STAGE-8C.15-REPORT.md).

@@ -21,16 +21,10 @@ public:
         night_=night;
         const Pixel bg=night?display::collegeNightNavy:display::collegeNavy;
         const Pixel mark=night?display::collegeNightGold:display::collegeGold;
-        const Pixel copy=night?display::collegeNightCopy:display::collegeCopy;
         r_.background_=&CollegeLogoRenderer::background;
         r_.backgroundContext_=this;
-        r_.s_.fill(0,0,display::width,display::height,bg);
         const int side=display::collegeLogoCanvasSide;
-        r_.collegeLogoMark((display::width-side)/2,12,side,mark,bg);
-        const int firstLine=data.alert.warning?181:190;
-        r_.centered("ЗАПОРІЗЬКИЙ",r_.small(),firstLine,copy);
-        r_.centered("ЕЛЕКТРОТЕХНІЧНИЙ",r_.small(),firstLine+17,copy);
-        r_.centered("ФАХОВИЙ КОЛЕДЖ",r_.small(),firstLine+34,copy);
+        r_.collegeLogoMark((display::width-side)/2,0,side,mark,bg);
         if(data.alert.warning){
             r_.capsule(display::collegeAlertPillX,display::collegeAlertPillY,display::collegeAlertPillWidth,
                        display::collegeAlertPillHeight,DisplayRenderer::alertBackground(data.alert,night));
