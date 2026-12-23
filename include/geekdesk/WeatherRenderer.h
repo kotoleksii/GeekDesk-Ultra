@@ -4,7 +4,6 @@
 #include "CollegeLogoRenderer.h"
 #include "SilenceRenderer.h"
 #include "WeatherCore.h"
-#include "WeatherAtmosphere.h"
 namespace geekdesk {
 // Open-Meteo supplies one fixed UTC offset for the whole response.
 using LocalHour = bool (*)(uint64_t utc,int32_t utcOffset,uint8_t& hour);
@@ -39,51 +38,57 @@ public:
         std::snprintf(m.city,sizeof(m.city),"%s",city?city:"Запоріжжя");
         if(v.known){m.count=v.sample.count>5?5:v.sample.count;for(unsigned i=0;i<m.count;++i){auto& slot=m.hours[i];const auto& h=v.sample.hours[i];slot.temperature=h.temperature;slot.sky=h.sky;slot.day=h.day;uint8_t hr=0;slot.hour=localHour&&localHour(h.utc,v.sample.utcOffset,hr)&&hr<24?int8_t(hr):-1;}}
         if(valid_&&same(m,last_))return;
-        const bool footerOnly=valid_&&sameWeatherContent(m,last_);
+        // Status-only changes (alert label, freshness) repaint just the header strip.
+        const bool statusOnly=valid_&&sameWeatherContent(m,last_);
         last_=m;valid_=true;r_.invalidate();
         // Background spans are emitted directly. The row buffer remains 160 bytes for text.
-        for(int y=footerOnly?display::weatherFooterTop:0;y<240;++y)for(int x=0;x<240;x+=80){for(int i=0;i<80;++i)r_.row_[i]=bg(x+i,y);r_.s_.span(x,y,r_.row_,80);}
+        for(int y=0;y<(statusOnly?display::weatherStatusStripBottom:240);++y)for(int x=0;x<240;x+=80){for(int i=0;i<80;++i)r_.row_[i]=bg(x+i,y);r_.s_.span(x,y,r_.row_,80);}
         r_.background_=&WeatherRenderer::background;r_.backgroundContext_=this;
         Pixel fg=display::text(night),muted=night?display::nightMuted:display::weatherMuted;
-        if(!footerOnly){
-        r_.collegeLogoMark(display::homeCollegeMarkX,display::homeCollegeMarkY,display::collegeLogoBadgeSide,
+        r_.collegeLogoMark(display::homeCollegeMarkX,display::homeCollegeMarkY,display::homeCollegeMarkSide,
                            night?display::collegeNightGold:display::collegeGold,bg(display::homeCollegeMarkX,display::homeCollegeMarkY));
-        r_.centered(m.city,r_.medium(),display::weatherCityBaseline,fg,sizeof(m.city),138,184);
+        r_.leftText(m.city,r_.medium(),display::headerTextX,display::weatherCityBaseline,fg,display::headerTextWidth);
+        r_.leftText(m.alertStatus,r_.small(),display::headerTextX,display::weatherAlertBaseline,m.alertColor,display::weatherAlertWidth);
+        rule(display::headerRuleY);
         char b[64];
-        if(m.known){
+        if(statusOnly){}
+        else if(m.known){
             r_.weatherSymbol(display::weatherHeroIconX,display::weatherHeroIconY,
                              weatherIcon(m.sky,m.day),fg,night,display::weatherHeroIconSide);
             formatTemp(b,sizeof(b),m.temperature);
-            r_.centered(b,temperatureFont(),display::weatherTempBaseline,fg);
-            r_.centered(conditionLabel(m.sky),r_.small(),display::weatherConditionBaseline,fg);
-            if(m.daily){char high[16],low[16];formatTemp(high,sizeof(high),m.high);formatTemp(low,sizeof(low),m.low);
-                std::snprintf(b,sizeof(b),"Макс. %s  ·  Мін. %s",high,low);
-                r_.centered(b,r_.small(),display::weatherRangeBaseline,muted);}
+            r_.leftText(b,temperatureFont(),display::flatMargin,display::weatherTempBaseline,fg,100);
+            r_.leftText(conditionLabel(m.sky),r_.small(),display::flatMargin,display::weatherConditionBaseline,fg,display::flatRuleWidth);
+            if(m.daily){char t[16];
+                formatTemp(t,sizeof(t),m.high);std::snprintf(b,sizeof(b),"Макс. %s",t);
+                r_.rightText(b,r_.small(),display::weatherRangeRight,display::weatherRangeHighBaseline,muted,display::weatherRangeWidth);
+                formatTemp(t,sizeof(t),m.low);std::snprintf(b,sizeof(b),"Мін. %s",t);
+                r_.rightText(b,r_.small(),display::weatherRangeRight,display::weatherRangeLowBaseline,muted,display::weatherRangeWidth);}
+            rule(display::weatherRuleY);
             if(m.count){
                 const unsigned shown=m.count>3?3:m.count;
-                const int centers[3]={60,120,180};
                 for(unsigned i=0;i<shown;++i){
                     const unsigned index=shown==3?(i==0?0:i==1?m.count/2:m.count-1):i;
-                    const auto& slot=m.hours[index];const int x=shown==3?centers[i]:display::center+(int(i)*2-int(shown-1))*30;
+                    const auto& slot=m.hours[index];
+                    const int x=shown==3?display::weatherColumnFirstCenter+int(i)*display::weatherColumnStep
+                                        :display::center+(int(i)*2-int(shown-1))*display::weatherColumnStep/2;
+                    if(i)r_.s_.fill(x-display::weatherColumnStep/2,display::weatherColumnRuleTop,1,
+                                    display::weatherColumnRuleBottom-display::weatherColumnRuleTop,display::flatRule);
                     if(slot.hour>=0)std::snprintf(b,sizeof(b),"%02d:00",int(slot.hour));else std::snprintf(b,sizeof(b),"--:--");
                     r_.centered(b,r_.small(),display::weatherHourBaseline,muted,48,x,display::forecastWidth);
-                    r_.weatherSymbol(x,display::weatherIconY,weatherIcon(slot.sky,slot.day),fg,night,
+                    r_.weatherSymbol(x-17,display::weatherIconY,weatherIcon(slot.sky,slot.day),fg,night,
                                      display::weatherHourlyIconSide);
                     formatTemp(b,sizeof(b),slot.temperature);
-                    r_.centered(b,r_.small(),display::weatherHourlyTempBaseline,fg,48,x,display::forecastWidth);
+                    r_.centered(b,r_.small(),display::weatherHourlyTempBaseline,fg,48,x+14,display::forecastWidth/2);
                 }
-            }else r_.centered("Прогноз недоступний",r_.small(),display::weatherIconY,muted);
+            }else r_.centered("Прогноз недоступний",r_.small(),display::weatherIconY+5,muted);
         }else{
-            r_.centered("−−°",temperatureFont(),display::weatherTempBaseline,fg);
-            r_.centered("Погода недоступна",r_.small(),display::weatherConditionBaseline,muted);
-            r_.centered("Прогноз недоступний",r_.small(),display::weatherIconY,muted);
+            r_.leftText("−−°",temperatureFont(),display::flatMargin,display::weatherTempBaseline,fg,100);
+            r_.leftText("Погода недоступна",r_.small(),display::flatMargin,display::weatherConditionBaseline,muted,display::flatRuleWidth);
+            rule(display::weatherRuleY);
+            r_.centered("Прогноз недоступний",r_.small(),display::weatherIconY+5,muted);
         }
-        }
-        const bool stale=m.known&&!m.fresh;
-        if(stale)r_.centered("Неактуально",r_.small(),display::weatherFreshnessBaseline,display::caution,
-                             48,display::weatherFreshnessCenterX,display::weatherFreshnessWidth);
-        r_.centered(m.alertStatus,r_.small(),display::weatherAlertBaseline,m.alertColor,128,
-                    display::weatherAlertCenterX,display::weatherAlertWidth);
+        if(m.known&&!m.fresh)r_.rightText("Неактуально",r_.small(),display::weatherFreshnessRight,display::weatherFreshnessBaseline,
+                                          display::caution,display::weatherFreshnessWidth);
         r_.background_=nullptr;r_.backgroundContext_=nullptr;
     }
 private:
@@ -94,39 +99,18 @@ private:
     static bool sameWeatherContent(const Model& a,const Model& b){if(std::strcmp(a.city,b.city)||a.known!=b.known||a.daily!=b.daily||a.day!=b.day||a.night!=b.night||a.sky!=b.sky||a.temperature!=b.temperature||a.low!=b.low||a.high!=b.high||a.count!=b.count)return false;for(unsigned i=0;i<a.count;++i){const auto& x=a.hours[i];const auto& y=b.hours[i];if(x.temperature!=y.temperature||x.sky!=y.sky||x.hour!=y.hour||x.day!=y.day)return false;}return true;}
     static DisplayRenderer::Font temperatureFont(){return {kWeatherGlyphs,sizeof(kWeatherGlyphs)/sizeof(Glyph),kWeatherPixels};}
     static void formatTemp(char* b,size_t n,int16_t t){if(t<0)std::snprintf(b,n,"−%d°",-int(t));else std::snprintf(b,n,"%d°",int(t));}
-    // Interpolate a small immutable cloud field; no heap or framebuffer.
-    static unsigned cloudDensity(int x,int y){
-        const unsigned xx=unsigned(x<0?0:x>239?239:x),yy=unsigned(y<0?0:y>239?239:y);
-        const unsigned ix=xx/4,iy=yy/4,fx=xx%4,fy=yy%4;
-        const auto* p=kAtmosphereCloud+iy*kAtmosphereGrid+ix;
-        const unsigned a=DisplayRenderer::readByte(p);
-        const unsigned b=DisplayRenderer::readByte(p+1),c=DisplayRenderer::readByte(p+kAtmosphereGrid),d=DisplayRenderer::readByte(p+kAtmosphereGrid+1);
-        return ((a*(4-fx)+b*fx)*(4-fy)+(c*(4-fx)+d*fx)*fy+8)/16;
-    }
-    Pixel atmosphere(int x,int y)const{
-        const unsigned k=unsigned(y<0?0:y>239?239:y);
-        unsigned red=0,green=0,blue=0,strength=0;
-        if(!last_.known)return dither(x,y,9+k*10/239,17+k*15/239,30+k*23/239);
-        if(!last_.day){red=8+k*15/239;green=14+k*20/239;blue=26+k*32/239;strength=last_.sky==Condition::Clear?0:24;}
-        else switch(last_.sky){
-            case Condition::Clear:red=18+k*24/239;green=67+k*35/239;blue=125+k*40/239;break;
-            case Condition::PartlyCloudy:red=18+k*24/239;green=61+k*33/239;blue=116+k*39/239;strength=27;break;
-            case Condition::Rain:case Condition::Drizzle:case Condition::Thunder:red=16+k*18/239;green=27+k*23/239;blue=45+k*31/239;strength=22;break;
-            case Condition::Snow:case Condition::Fog:red=36+k*18/239;green=50+k*19/239;blue=66+k*25/239;strength=23;break;
-            default:red=25+k*18/239;green=42+k*24/239;blue=65+k*29/239;strength=23;break;
-        }
-        const unsigned glow=strength?cloudDensity(x,y)*strength/255:0;
-        return dither(x,y,red+glow,green+glow,blue+glow);
-    }
+    // Brand navy gradient, one row color per scanline: no framebuffer and no per-pixel table.
     Pixel bg(int x,int y)const{
-        if(y>=display::weatherFooterTop)return last_.night?display::black:display::weatherFooter;
-        return last_.night?display::black:atmosphere(x,y);
+        if(last_.night)return display::black;
+        const unsigned k=unsigned(y<0?0:y>239?239:y);
+        return dither(x,y,0,38-16*k/239,100-38*k/239);
     }
     static Pixel dither(int x,int y,unsigned red,unsigned green,unsigned blue){
         // Ordered 2x2 dithering reduces visible RGB565 gradient banding.
         const unsigned t=((x&1)?2U:0U)^((y&1)?3U:0U);
         unsigned r=red+2*t,g=green+t,b=blue+2*t;return rgb(r>255?255:r,g>255?255:g,b>255?255:b);
     }
+    void rule(int y){r_.s_.fill(display::flatMargin,y,display::flatRuleWidth,1,display::flatRule);}
     static Pixel background(void* ctx,int x,int y){return static_cast<WeatherRenderer*>(ctx)->bg(x,y);}
 
 };
