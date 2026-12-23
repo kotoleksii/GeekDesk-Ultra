@@ -60,6 +60,8 @@ constexpr Pixel weatherMuted=rgb(216,234,250),precipitation=rgb(139,213,255);
 constexpr Pixel nightCard=rgb(29,10,13);
 constexpr Pixel faceCard=rgb(33,32,33),faceWeatherCard=rgb(25,59,99),faceTick=rgb(99,99,102);
 constexpr int faceWeatherIconSide=24;
+// The Modular clock card is tight: a 20 px mark in its corner stays clear of the 64 px digits.
+constexpr int faceMarkX=16,faceMarkY=12,faceMarkSide=20;
 constexpr int faceFooterTop=214,faceFooterBaseline=231,analogCenterY=105;
 constexpr Pixel collegeNavy=rgb(0,35,94),collegeGold=rgb(255,182,0);
 constexpr Pixel collegeNightNavy=collegeNavy,collegeNightGold=collegeGold;

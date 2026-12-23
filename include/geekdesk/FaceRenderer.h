@@ -34,8 +34,8 @@ public:
             modular(d,time,fg,muted,night,full||!sameTime,full||!sameWeather,full||!sameDate||time!=time_);
             if(full||!sameTime){
                 r_.background_=&FaceRenderer::background;r_.backgroundContext_=this;
-                r_.collegeLogoMark(display::homeCollegeMarkX,display::homeCollegeMarkY,
-                                   display::collegeLogoBadgeSide,
+                r_.collegeLogoMark(display::faceMarkX,display::faceMarkY,
+                                   display::faceMarkSide,
                                    night?display::collegeNightGold:display::collegeGold,display::faceCard);
                 r_.background_=nullptr;r_.backgroundContext_=nullptr;
             }

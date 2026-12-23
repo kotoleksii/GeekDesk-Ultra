@@ -139,6 +139,12 @@ int main(int argc,char** argv){const char* dir=argc>1&&argv[1][0]?argv[1]:nullpt
         check(std::find(target.pixels.begin(),target.pixels.end(),display::collegeGold)!=target.pixels.end(),"warning keeps only the small college mark");target.save(dir,"alert-logo-mark.ppm");
         brand.render(face,sampleFace,"Запоріжжя",Screen::CollegeLogo,false,localHour);check(target.pixels.front()==display::collegeNavy,"college identity returns after confirmed clear");
     }
+    {// The Modular clock card: the college mark must not touch any digit of the widest time.
+     auto glyph=[](uint16_t cp){for(const auto& g:kFaceClockGlyphs)if(g.code==cp)return g;return kFaceClockGlyphs[0];};
+     const int digitsWidth=4*glyph('0').advance+glyph(':').advance;int top=0;for(char ch='0';ch<='9';++ch)top=std::min(top,int(glyph(ch).y));
+     const int clockLeft=120-digitsWidth/2,clockTop=81+top;
+     check(display::faceMarkX+display::faceMarkSide<=clockLeft||display::faceMarkY+display::faceMarkSide<=clockTop,"Modular college mark does not overlap the clock digits");
+     check(display::faceMarkX>=8&&display::faceMarkY>=8&&display::faceMarkSide>=20,"Modular college mark stays inside its card and legible");}
     for(auto kind:{Screen::Analog,Screen::Modular})for(bool tint:{false,true}){
         HostSurface target;ScreenRenderer faces(target);faces.render(face,sampleFace,"Запоріжжя",kind,tint,localHour);unsigned faceMark=0;const Pixel markColor=tint?display::collegeNightGold:display::collegeGold;for(int y=0;y<40;++y)for(int x=0;x<40;++x)faceMark+=target.pixels[y*240+x]==markColor;check(faceMark>=20,"additional clock face carries the college mark");
         target.save(dir,kind==Screen::Analog?(tint?"analog-night.ppm":"analog-day.ppm"):(tint?"modular-night.ppm":"modular-day.ppm"));
