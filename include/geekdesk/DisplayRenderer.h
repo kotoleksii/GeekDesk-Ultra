@@ -35,45 +35,10 @@ public:
         // Keep the Home canvas on the exact college brand color in both day and night modes.
         // Night mode still dims the foreground, mark and weather card independently.
         backgroundColor_=warning?black:display::collegeNavy;
-        const bool full=!initialized_||warning!=warningScreen_||tint!=night_;
-        const bool timeChanged=full||d.timeValid!=previous_.timeValid||d.hour!=previous_.hour||d.minute!=previous_.minute;
-        const bool dateChanged=full||validTime(d)!=validTime(previous_)||d.day!=previous_.day||d.month!=previous_.month||d.weekday!=previous_.weekday;
-        const bool stateChanged=full||d.alert.state!=previous_.alert.state||d.alert.current!=previous_.alert.current||d.alert.previouslyActive!=previous_.alert.previouslyActive||d.alert.lastKnown!=previous_.alert.lastKnown||d.alert.level!=previous_.alert.level;
-        const bool territoryChanged=full||std::strncmp(d.territory,previous_.territory,sizeof(d.territory))!=0;
-        const bool weatherChanged=full||d.weatherKnown!=previous_.weatherKnown||d.weatherFresh!=previous_.weatherFresh||d.temperature!=previous_.temperature||d.icon!=previous_.icon;
-        if(full)s_.fill(0,0,240,240,backgroundColor_);
-        const Pixel fg=display::text(tint), muted=display::secondary(tint);
-        if(warning){
-            if(stateChanged)alertScreen(d);
-            if(territoryChanged){clear(display::alertTerritoryX,display::alertHeaderTop,display::alertTerritoryWidth,display::alertHeaderHeight);leftText(d.territory,body(),display::alertTerritoryX,display::alertHeaderBaseline,display::alertHeaderText,display::alertTerritoryWidth);}
-            if(timeChanged){clear(display::alertTimeX,display::alertHeaderTop,display::alertTimeWidth,display::alertHeaderHeight);char b[16];if(validTime(d))std::snprintf(b,sizeof(b),"%02u:%02u",unsigned(d.hour),unsigned(d.minute));else std::snprintf(b,sizeof(b),"−−:−−");rightText(b,body(),display::alertTimeRight,display::alertHeaderBaseline,display::alertHeaderMuted,display::alertTimeWidth);}
-        }else{
-            if(dateChanged){clear(0,display::clockDateTop,display::width,display::clockDateBottom-display::clockDateTop);date(d,muted,tint);}
-            if(timeChanged)clock(d,fg,full);
-            if(weatherChanged){clear(0,display::clockWeatherTop,display::homeStatusDividerX,
-                                     display::clockWeatherBottom-display::clockWeatherTop);weather(d,fg,muted,tint);}
-            if(stateChanged){
-                clear(display::homeStatusDividerX+1,display::clockWeatherTop,
-                      display::width-display::homeStatusDividerX-1,
-                      display::clockWeatherBottom-display::clockWeatherTop);
-                alertStatus(d);
-            }
-            if(full){
-                s_.fill(display::flatMargin,display::headerRuleY,display::flatRuleWidth,1,display::flatRule);
-                s_.fill(display::flatMargin,display::homeLowerRuleY,display::flatRuleWidth,1,display::flatRule);
-                s_.fill(display::homeStatusDividerX,display::homeStatusDividerTop,1,
-                        display::homeStatusDividerBottom-display::homeStatusDividerTop,
-                        display::homeStatusDivider);
-            }
-            if(stateChanged){
-                // A bold accent replaces the hairline over the status column, so an alert
-                // stays visible even without a card; the hairline returns when it clears.
-                const bool accentBar=d.alert.warning;
-                s_.fill(display::homeAlertBarX,display::homeAlertBarY,display::homeAlertBarWidth,display::homeAlertBarHeight,
-                        accentBar?alertAccent(d.alert):backgroundColor_);
-                if(!accentBar)s_.fill(display::homeAlertBarX,display::homeLowerRuleY,display::homeAlertBarWidth,1,display::flatRule);
-            }
-        }
+        const Dirty dirty=dirtyRegions(d,!initialized_||warning!=warningScreen_||tint!=night_);
+        if(dirty.full)s_.fill(0,0,240,240,backgroundColor_);
+        if(warning)renderAlertScreen(d,dirty);
+        else renderHome(d,dirty,tint);
         previous_=d;previous_.territory[sizeof(previous_.territory)-1]=0;night_=tint;warningScreen_=warning;initialized_=true;
     }
 private:
@@ -82,6 +47,57 @@ private:
     friend class CollegeLogoRenderer;
     friend class SilenceRenderer;
     friend struct RendererTestAccess;
+    // Which regions differ from the previous frame; a full repaint marks all of them.
+    struct Dirty{bool full,time,date,state,territory,weather;};
+    Dirty dirtyRegions(const DisplayData& d,bool full)const{
+        Dirty r{full,false,false,false,false,false};
+        r.time=full||d.timeValid!=previous_.timeValid||d.hour!=previous_.hour||d.minute!=previous_.minute;
+        r.date=full||validTime(d)!=validTime(previous_)||d.day!=previous_.day||d.month!=previous_.month||d.weekday!=previous_.weekday;
+        r.state=full||d.alert.state!=previous_.alert.state||d.alert.current!=previous_.alert.current||d.alert.previouslyActive!=previous_.alert.previouslyActive||d.alert.lastKnown!=previous_.alert.lastKnown||d.alert.level!=previous_.alert.level;
+        r.territory=full||std::strncmp(d.territory,previous_.territory,sizeof(d.territory))!=0;
+        r.weather=full||d.weatherKnown!=previous_.weatherKnown||d.weatherFresh!=previous_.weatherFresh||d.temperature!=previous_.temperature||d.icon!=previous_.icon;
+        return r;
+    }
+    void renderAlertScreen(const DisplayData& d,const Dirty& dirty){
+        if(dirty.state)alertScreen(d);
+        if(dirty.territory)alertTerritory(d);
+        if(dirty.time)alertTime(d);
+    }
+    void alertTerritory(const DisplayData& d){
+        clear(display::alertTerritoryX,display::alertHeaderTop,display::alertTerritoryWidth,display::alertHeaderHeight);
+        leftText(d.territory,body(),display::alertTerritoryX,display::alertHeaderBaseline,display::alertHeaderText,display::alertTerritoryWidth);
+    }
+    void alertTime(const DisplayData& d){
+        clear(display::alertTimeX,display::alertHeaderTop,display::alertTimeWidth,display::alertHeaderHeight);
+        char text[16];
+        if(validTime(d))std::snprintf(text,sizeof(text),"%02u:%02u",unsigned(d.hour),unsigned(d.minute));
+        else std::snprintf(text,sizeof(text),"−−:−−");
+        rightText(text,body(),display::alertTimeRight,display::alertHeaderBaseline,display::alertHeaderMuted,display::alertTimeWidth);
+    }
+    void renderHome(const DisplayData& d,const Dirty& dirty,bool tint){
+        const Pixel fg=display::text(tint),muted=display::secondary(tint);
+        if(dirty.date){clear(0,display::clockDateTop,display::width,display::clockDateBottom-display::clockDateTop);date(d,muted,tint);}
+        if(dirty.time)clock(d,fg,dirty.full);
+        if(dirty.weather){clear(0,display::clockWeatherTop,display::homeStatusDividerX,display::clockWeatherBottom-display::clockWeatherTop);weather(d,fg,muted,tint);}
+        if(dirty.state){
+            clear(display::homeStatusDividerX+1,display::clockWeatherTop,display::width-display::homeStatusDividerX-1,display::clockWeatherBottom-display::clockWeatherTop);
+            alertStatus(d);
+        }
+        if(dirty.full)homeRules();
+        if(dirty.state)homeAlertBar(d);
+    }
+    void homeRules(){
+        s_.fill(display::flatMargin,display::headerRuleY,display::flatRuleWidth,1,display::flatRule);
+        s_.fill(display::flatMargin,display::homeLowerRuleY,display::flatRuleWidth,1,display::flatRule);
+        s_.fill(display::homeStatusDividerX,display::homeStatusDividerTop,1,display::homeStatusDividerBottom-display::homeStatusDividerTop,display::homeStatusDivider);
+    }
+    // A bold accent replaces the hairline over the status column, so an alert
+    // stays visible even without a card; the hairline returns when it clears.
+    void homeAlertBar(const DisplayData& d){
+        const bool accentBar=d.alert.warning;
+        s_.fill(display::homeAlertBarX,display::homeAlertBarY,display::homeAlertBarWidth,display::homeAlertBarHeight,accentBar?alertAccent(d.alert):backgroundColor_);
+        if(!accentBar)s_.fill(display::homeAlertBarX,display::homeLowerRuleY,display::homeAlertBarWidth,1,display::flatRule);
+    }
     using Background = Pixel (*)(void*,int,int);
     Background background_=nullptr; void* backgroundContext_=nullptr;
     struct Font { const Glyph* glyphs; unsigned count; const uint8_t* pixels; };
