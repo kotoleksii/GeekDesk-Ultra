@@ -5,7 +5,7 @@ from PIL import Image, ImageFont, ImageDraw
 import argparse
 p=argparse.ArgumentParser(); p.add_argument('--font-dir',type=Path,default=Path('/usr/share/fonts/opentype/inter')); args=p.parse_args()
 root=Path(__file__).resolve().parents[1]
-chars=''.join(chr(i) for i in range(32,127))+'АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯабвгґдеєжзиіїйклмнопрстуфхцчшщьюя°−…’'
+chars=''.join(chr(i) for i in range(32,127))+'АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯабвгґдеєжзиіїйклмнопрстуфхцчшщьюя°·−…’'
 fonts=[('Small','Inter-Regular.otf',15,chars),('Medium','Inter-SemiBold.otf',20,chars),('Large','InterDisplay-SemiBold.otf',78,'0123456789:−'),('Compact','Inter-Medium.otf',26,'0123456789+−°-'),('Weather','InterDisplay-Light.otf',70,'0123456789−°-'),('FaceMetric','InterDisplay-Medium.otf',42,'0123456789−°-'),('FaceClock','InterDisplay-SemiBold.otf',64,'0123456789:−')]
 lines=['// Generated coverage masks. Inter Project Authors, OFL-1.1; see licenses/Inter.txt.','#pragma once','#include <cstdint>','#ifdef ARDUINO_ARCH_ESP8266','#include <pgmspace.h>','#define GD_FLASH PROGMEM','#else','#define GD_FLASH','#endif','namespace geekdesk {','struct Glyph { uint16_t code; uint32_t offset; uint8_t w,h,advance; int8_t x,y; };']
 for name,file,size,cs in fonts:

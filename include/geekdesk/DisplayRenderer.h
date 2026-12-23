@@ -82,6 +82,7 @@ private:
     friend class FaceRenderer;
     friend class CollegeLogoRenderer;
     friend class SilenceRenderer;
+    friend struct RendererTestAccess;
     using Background = Pixel (*)(void*,int,int);
     Background background_=nullptr; void* backgroundContext_=nullptr;
     struct Font { const Glyph* glyphs; unsigned count; const uint8_t* pixels; };
@@ -106,7 +107,7 @@ private:
     }
     void capsule(int x,int y,int w,int h,Pixel color){roundedRect(x,y,w,h,h/2,color);}
     static const char* alertLabel(const View& alert){
-        if(!alert.current)return "Тривога · очікуємо оновлення";
+        if(!alert.current)return "Тривога · уточнюємо";
         const State kind=alert.state;
         if(kind==State::Preliminary)return "Попередня загроза";
         if(kind==State::Partial)return "Часткова тривога";
@@ -127,17 +128,19 @@ private:
         if(kind==State::Preliminary||kind==State::Partial)return tint?display::alertPillCautionNight:display::alertPillCaution;
         return tint?display::alertPillUnknownNight:display::alertPillUnknown;
     }
+    static void homeAlertLines(const View& alert,const char*& first,const char*& second){
+        first="Стан";second="невідомий";
+        if(alert.current&&alert.state==State::Clear){first="Тривоги";second="немає";}
+        else if(alert.warning&&!alert.current){first="Тривога";second="уточнюємо";}
+        else if(alert.current&&alert.state==State::Preliminary){first="Попередня";second="загроза";}
+        else if(alert.current&&alert.state==State::Partial){first="Часткова";second="тривога";}
+        else if(alert.current&&alert.state==State::Active&&alert.level==ThreatLevel::Yellow){first="Жовтий";second="рівень";}
+        else if(alert.current&&alert.state==State::Active){first="Повітряна";second="тривога";}
+    }
     void alertStatus(const DisplayData& d){
         const bool clearState=d.alert.current&&d.alert.state==State::Clear;
         const Pixel accent=d.alert.warning?alertAccent(d.alert):clearState?display::safeGreen:amber;
-        const char* first="Стан";
-        const char* second="невідомий";
-        if(clearState){first="Тривоги";second="немає";}
-        else if(d.alert.warning&&!d.alert.current){first="Тривога";second="не оновлена";}
-        else if(d.alert.current&&d.alert.state==State::Preliminary){first="Попередня";second="загроза";}
-        else if(d.alert.current&&d.alert.state==State::Partial){first="Часткова";second="тривога";}
-        else if(d.alert.current&&d.alert.state==State::Active&&d.alert.level==ThreatLevel::Yellow){first="Жовтий";second="рівень";}
-        else if(d.alert.current&&d.alert.state==State::Active){first="Повітряна";second="тривога";}
+        const char* first;const char* second;homeAlertLines(d.alert,first,second);
         if(clearState)checkIcon(display::homeAlertIconCenterX,display::homeAlertIconCenterY,accent);
         else warningIconAt(display::homeAlertIconCenterX,display::homeAlertIconCenterY,
                            display::homeAlertIconSide,accent,
@@ -164,23 +167,17 @@ private:
         const uint8_t* mask=level==ThreatLevel::Yellow?kAlertYellowMask:
                             level==ThreatLevel::Red?kAlertRedMask:kAlertUnknownMask;
         const int left=centerX-side/2,top=centerY-side/2;
-        for(int y=0;y<side;++y){const unsigned sy=unsigned(y*display::alertIconSize/side);
-            for(int x=0;x<side;++x){const unsigned sx=unsigned(x*display::alertIconSize/side);
-                const unsigned index=sy*display::alertIconSize+sx;const unsigned packed=readByte(mask+index/2);
-                row_[x]=shade(accent,index%2?packed&15:packed>>4,backgroundColor_);}
+        for(int y=0;y<side;++y){
+            for(int x=0;x<side;++x)row_[x]=shade(accent,coverage(mask,display::alertIconSize,unsigned(side),unsigned(x),unsigned(y)),backgroundColor_);
             s_.span(left,top+y,row_,unsigned(side));}
     }
     void collegeLogoMark(int x,int y,int size,Pixel color,Pixel bg){
         if(size<=0||size>240)return;
         for(int dy=0;dy<size;++dy){
-            const unsigned sy=unsigned((uint64_t(dy)*kCollegeLogoMaskSide)/unsigned(size));
             for(int offset=0;offset<size;offset+=80){
                 const unsigned count=unsigned(size-offset<80?size-offset:80);
                 for(unsigned i=0;i<count;++i){
-                    const unsigned sx=unsigned((uint64_t(offset+int(i))*kCollegeLogoMaskSide)/unsigned(size));
-                    const unsigned index=sy*kCollegeLogoMaskSide+sx;
-                    const uint8_t packed=readByte(kCollegeLogoMask+index/2);
-                    const unsigned alpha=index%2?packed&15:packed>>4;
+                    const unsigned alpha=coverage(kCollegeLogoMask,kCollegeLogoMaskSide,unsigned(size),unsigned(offset)+i,unsigned(dy));
                     const int px=x+offset+int(i),py=y+dy;
                     const Pixel base=background_?background_(backgroundContext_,px,py):bg;
                     row_[i]=shade(color,alpha,base);
@@ -188,6 +185,20 @@ private:
                 s_.span(x+offset,y+dy,row_,count);
             }
         }
+    }
+    // Area-weighted 4-bit coverage of one target pixel for a square mask drawn at any size.
+    static unsigned coverage(const uint8_t* mask,unsigned side,unsigned size,unsigned col,unsigned row){
+        const unsigned x0=col*side,x1=x0+side,y0=row*side,y1=y0+side;
+        unsigned sum=0;
+        for(unsigned sy=y0/size;sy*size<y1;++sy){
+            const unsigned top=sy*size,wy=(top+size<y1?top+size:y1)-(top>y0?top:y0);
+            for(unsigned sx=x0/size;sx*size<x1;++sx){
+                const unsigned left=sx*size,wx=(left+size<x1?left+size:x1)-(left>x0?left:x0);
+                const unsigned index=sy*side+sx,packed=readByte(mask+index/2);
+                sum+=wx*wy*(index%2?packed&15:packed>>4);
+            }
+        }
+        return (sum+side*side/2)/(side*side);
     }
     static Glyph readGlyph(const Glyph* g){Glyph out;
 #ifdef ARDUINO_ARCH_ESP8266
@@ -250,7 +261,7 @@ private:
         }
     }
     // Both information faces use exactly the same antialiased weather symbols.
-    void weatherSymbol(int x,int y,DisplayData::WeatherIcon kind,Pixel monochrome,bool tint,int size=kWeatherIconSize){
+    void weatherSymbol(int x,int y,DisplayData::WeatherIcon kind,Pixel monochrome,bool tint,int size){
         using I=DisplayData::WeatherIcon;
         const uint8_t* mask=nullptr; Pixel accent=display::sun;
         switch(kind){
@@ -271,11 +282,9 @@ private:
         const int left=x-size/2,top=y-size/2;
         for(int row=0;row<size;++row){
             for(int col=0;col<size;++col){
-                const unsigned sx=unsigned(col*kWeatherIconSize/size),sy=unsigned(row*kWeatherIconSize/size);
-                const unsigned k=sy*kWeatherIconSize+sx;
-                const auto a=readByte(mask+k/2),b=readByte(mask+kWeatherIconLayerBytes+k/2);
                 const Pixel base=background_?background_(backgroundContext_,left+col,top+row):backgroundColor_;
-                const unsigned pa=k%2?a&15:a>>4,sa=k%2?b&15:b>>4;
+                const unsigned pa=coverage(mask,kWeatherIconSize,unsigned(size),unsigned(col),unsigned(row));
+                const unsigned sa=coverage(mask+kWeatherIconLayerBytes,kWeatherIconSize,unsigned(size),unsigned(col),unsigned(row));
                 row_[col]=kind==I::Thunder?shade(secondary,sa,shade(primary,pa,base)):shade(primary,pa,shade(secondary,sa,base));
             }
             s_.span(left,top+row,row_,unsigned(size));

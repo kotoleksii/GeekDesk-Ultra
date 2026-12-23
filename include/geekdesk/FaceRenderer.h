@@ -86,7 +86,7 @@ private:
         r_.centered(b,faceClock(),81,fg,128,120,204);}
         if(weatherDirty){
         r_.centered("Погода",r_.small(),133,night?muted:display::weatherMuted,128,d.weatherKnown?43:62,d.weatherKnown?62:99);
-        if(d.weatherKnown&&d.temperature>=-100&&d.temperature<=100){if(d.temperature<0)std::snprintf(b,sizeof(b),"−%d°",-int(d.temperature));else std::snprintf(b,sizeof(b),"%d°",int(d.temperature));r_.weatherSymbol(94,132,d.icon,fg,night);r_.centered(b,DisplayRenderer::textAdvance(b,metric())<=99?metric():r_.compact(),182,fg,128,62,99);if(!d.weatherFresh)r_.centered("Неактуально",r_.small(),202,night?muted:display::caution,128,62,99);}else r_.centered("Недоступна",r_.small(),175,fg,128,62,99);}
+        if(d.weatherKnown&&d.temperature>=-100&&d.temperature<=100){if(d.temperature<0)std::snprintf(b,sizeof(b),"−%d°",-int(d.temperature));else std::snprintf(b,sizeof(b),"%d°",int(d.temperature));r_.weatherSymbol(94,132,d.icon,fg,night,display::faceWeatherIconSide);r_.centered(b,DisplayRenderer::textAdvance(b,metric())<=99?metric():r_.compact(),182,fg,128,62,99);if(!d.weatherFresh)r_.centered("Неактуально",r_.small(),202,night?muted:display::caution,128,62,99);}else r_.centered("Недоступна",r_.small(),175,fg,128,62,99);}
         if(dateDirty){
         static const char* months[]={"Січень","Лютий","Березень","Квітень","Травень","Червень","Липень","Серпень","Вересень","Жовтень","Листопад","Грудень"};
         static const char* days[]={"Понеділок","Вівторок","Середа","Четвер","П’ятниця","Субота","Неділя"};
