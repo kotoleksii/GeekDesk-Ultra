@@ -131,6 +131,11 @@ public:
         else if(screen==Screen::Analog||screen==Screen::Modular)faces_.render(data,screen,night);
         else clock_.render(data,night,screen==Screen::Warning);
     }
+    // Motion applies to Home and the full-screen alert only; other screens stay still.
+    void motion(const DisplayData& d,Screen preferred,bool night,uint32_t ms,bool enabled){
+        const Screen screen=preferred==Screen::Warning?Screen::Warning:normalScreen(preferred);
+        if(screen==Screen::Clock||screen==Screen::Warning)clock_.motion(d,night,ms,enabled);
+    }
 private:DisplayRenderer clock_;WeatherRenderer weather_;FaceRenderer faces_;CollegeLogoRenderer logo_;SilenceRenderer silence_;Screen previous_=Screen::Clock;
 };
 } // namespace geekdesk

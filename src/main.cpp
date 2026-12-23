@@ -8,6 +8,7 @@
 #include <user_interface.h>
 #include <time.h>
 #include <geekdesk/Runtime.h>
+#include <geekdesk/Motion.h>
 #include <geekdesk/LittleFsStateStore.h>
 #include <geekdesk/LocalAdmin.h>
 #include <geekdesk/Diagnostics.h>
@@ -52,6 +53,7 @@ uint32_t normalStarted=0;
 #endif
 volatile bool timeEvent=false;
 uint8_t lastBrightness=255;
+Screen lastScreen=Screen::Clock;uint32_t screenChangedAt=0;uint8_t lastPwm=255;
 uint32_t lastDraw=0,lastDiagnostic=0;
 uint32_t maxDrawGap=0,maxAlertMs=0,maxWeatherMs=0,maxAdminMs=0;
 void tick(){
@@ -80,9 +82,16 @@ void persistWarning(){
 }
 void draw(){
     auto f=runtime.frame(calendar);
-    if(f.policy.brightness!=lastBrightness){analogWrite(backlight,100-f.policy.brightness);lastBrightness=f.policy.brightness;}
+    const bool motionOn=!runtime.settings().reduceMotion;
+    const uint32_t now=millis();
+    // A screen change restarts the backlight ramp; alerts always appear at once.
+    if(f.policy.screen!=lastScreen){lastScreen=f.policy.screen;screenChangedAt=now;}
+    const bool ramp=motionOn&&f.policy.screen!=Screen::Warning&&!f.display.alert.warning;
+    const uint8_t level=motion::fadeInBrightness(now-screenChangedAt,f.policy.brightness,ramp);
+    if(level!=lastBrightness){analogWrite(backlight,100-level);lastBrightness=level;}
     renderer->render(f.display,f.weather,runtime.settings().city,f.policy.screen,f.policy.nightTint,forecastHour,
                      f.policy.allowAlertOverride);
+    renderer->motion(f.display,f.policy.screen,f.policy.nightTint,now,motionOn);
 }
 // Foreground checkpoints only: never render or re-enter HTTP from a TLS callback.
 void serviceForeground(bool forceDraw=false){

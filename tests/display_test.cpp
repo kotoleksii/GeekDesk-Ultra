@@ -167,6 +167,20 @@ int main(int argc,char** argv){const char* dir=argc>1?argv[1]:nullptr;HostSurfac
          for(State st:states2)for(State last:states2)for(bool cur:{false,true})for(bool prev:{false,true})for(auto lv:{ThreatLevel::Unknown,ThreatLevel::Yellow,ThreatLevel::Red}){View v(st,cur,true,prev,last,lv);alertFits=alertFits&&RendererTestAccess::alertTextFits(v);}
          check(alertFits,"every full-screen alert text fits its column and has Body and Title glyphs");
          check(RendererTestAccess::bodyHas(0x2212)&&RendererTestAccess::bodyHas(':')&&RendererTestAccess::bodyHas(0x2026),"Body font covers the clock, minus and ellipsis");}
+        {// Motion: pulses only the colon and the accent bar, never changes text, and reduce motion restores the exact static frame.
+         HostSurface m;DisplayRenderer mr(m);DisplayData md;md.timeValid=true;md.hour=10;md.minute=21;md.weekday=5;md.day=28;md.month=11;md.weatherKnown=true;md.weatherFresh=true;md.temperature=5;md.icon=DisplayData::WeatherIcon::Cloud;md.alert={State::Clear,true,false,false};
+         mr.render(md,false);const auto still=m.pixels;m.writes=0;mr.motion(md,false,500,true);
+         check(m.writes>0&&m.writes<4000,"motion repaints only the colon region");
+         check(m.pixels!=still,"motion changes the colon intensity");
+         mr.motion(md,false,0,false);check(m.pixels==still,"reduce motion restores the static frame exactly");
+         md.alert={State::Active,true,true,true,State::Active,ThreatLevel::Red};mr.render(md,false,false);const auto home=m.pixels;mr.motion(md,false,500,true);
+         check(m.pixels!=home,"active alert bar pulses on Home");mr.motion(md,false,0,false);check(m.pixels==home,"reduce motion restores the Home alert bar");
+         mr.render(md,false,true);const auto full=m.pixels;mr.motion(md,false,500,true);check(m.pixels!=full,"full-screen alert bar pulses");mr.motion(md,false,0,false);check(m.pixels==full,"reduce motion restores the full-screen alert bar");
+         md.alert={State::Clear,true,false,false};mr.render(md,false);
+         check(motion::wave(0,2000)==0&&motion::wave(1000,2000)==255&&motion::wave(2000,2000)==0,"motion wave reaches 0 and 255 once per period");
+         check(motion::colonLevel(0,true)==motion::colonFloor&&motion::colonLevel(1000,true)==255&&motion::colonLevel(123,false)==255,"colon never dims below its floor and is static when reduced");
+         check(motion::barLevel(0,true)==motion::barFloor&&motion::barLevel(777,false)==255,"alert bar pulse is subtle and static when reduced");
+         check(motion::fadeInBrightness(0,80,true)==0&&motion::fadeInBrightness(100,80,true)==40&&motion::fadeInBrightness(200,80,true)==80&&motion::fadeInBrightness(0,80,false)==80,"screen fade-in ramps to the target and is skipped when reduced");}
         {auto lum=[](Pixel c){auto f=[](double v){return v<=0.03928?v/12.92:std::pow((v+0.055)/1.055,2.4);};return 0.2126*f(((c>>11)&31)/31.0)+0.7152*f(((c>>5)&63)/63.0)+0.0722*f((c&31)/31.0);};check((lum(display::criticalOnNavy)+0.05)/(lum(display::collegeNavy)+0.05)>=4.5,"red Home status text reaches 4.5:1 on brand navy");}
         check(labelFits,"every compact alert label fits Weather, Logo and Silence");
         {   // Medium-weight identity text: weekdays and the official college name.

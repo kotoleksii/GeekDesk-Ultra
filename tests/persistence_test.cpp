@@ -71,6 +71,10 @@ int main() {
     source.settings.face=Face::Analog;source.settings.nightFace=Face::Modular;source.settings.rotationSet=1;
     check(persistent_state::encode(source,bytes,sizeof(bytes),size)&&persistent_state::decode(bytes,size,restored)&&sameSettings(source.settings,restored.settings)&&restored.warning,"v2 persists preferences and historical warning");
     bytes[size-6]=4;reseal(bytes,size);check(!persistent_state::decode(bytes,size,restored),"reject malformed face even with valid CRC");
+    {PersistentState m=source;m.settings.reduceMotion=true;size_t n=0;PersistentState r;
+     check(persistent_state::encode(m,bytes,sizeof(bytes),n)&&persistent_state::decode(bytes,n,r)&&r.settings.reduceMotion&&sameSettings(m.settings,r.settings),"reduce motion persists");
+     PersistentState d=source;d.settings.reduceMotion=false;size_t n2=0;uint8_t other[256];check(persistent_state::encode(d,other,sizeof(other),n2)&&persistent_state::decode(other,n2,r)&&!r.settings.reduceMotion,"reduce motion defaults to off");
+     check(!sameSettings(m.settings,d.settings),"reduce motion is part of settings equality");}
     std::cout << checks << " persistence checks passed\n";
     return 0;
 }

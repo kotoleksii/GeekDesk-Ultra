@@ -84,6 +84,7 @@ try:
         check(page.evaluate("alertStatusText({fresh:false,state:'unknown',warning:true,level:'red'})")== 'Тривога · дані неактуальні','Stale red not shown as current or clear')
         check(page.evaluate("alertStatusText({fresh:true,state:'partial',warning:true,level:'yellow',retained:true})")== 'Тривога · стан уточнюється','Retained warning not relabeled by child severity')
         page.locator('#reset').click();check(page.locator('#dayBrightness').input_value()=='75','Reset restores saved values')
+        check(page.evaluate('collect().reduceMotion')==False and page.locator('#reduceMotion').is_visible(),'Reduce motion switch is visible and off by default');page.locator('#reduceMotion').check();check(page.evaluate('collect().reduceMotion')==True,'Reduce motion switch is serialized');page.locator('#reduceMotion').uncheck()
         page.locator('#city').fill('Київ');page.locator('#latitude').fill('50.4501');page.locator('#longitude').fill('30.5234');check(page.evaluate('collect().latitude')==50450100 and page.evaluate('collect().city')=='Київ','Form serializes microdegrees and UTF-8 city');page.locator('#reset').click()
         check(page.locator('.preview-col').evaluate('(e)=>getComputedStyle(e).position')=='static','Long preview reachable at short desktop height')
         page.set_viewport_size({'width':1360,'height':1350});check(page.locator('.preview-col').evaluate('(e)=>getComputedStyle(e).position')=='sticky','Tall desktop retains sticky preview')
