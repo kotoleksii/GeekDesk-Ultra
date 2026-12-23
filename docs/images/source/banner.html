@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<!-- Source of docs/images/banner.png (?banner, 1280x440) and social-preview.png (1280x640).
+     Real frames from ../screens, the official college mark, flat brand colours. -->
+<html lang="uk"><meta charset="utf-8"><title>GeekDesk Ultra</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:1280px;height:640px;background:#00235E;color:#fff;font-family:Inter,sans-serif;display:flex;align-items:center;justify-content:space-between;padding:0 72px;overflow:hidden}
+.banner body{height:440px}
+.text{width:500px}
+.mark{display:block;width:120px;height:120px;margin:0 0 20px -16px}
+h1{font-size:64px;line-height:1.05;font-weight:700;letter-spacing:-.025em;white-space:nowrap}
+p{margin-top:18px;font-size:25px;line-height:1.4;color:#D5DDEC}
+.rule{width:64px;height:4px;background:#FFB600;margin-top:26px}
+.banner .rule{display:none}
+.banner .mark{margin-bottom:8px}
+.screens{display:grid;grid-template-columns:repeat(2,240px);gap:20px}
+.banner .screens{display:block;position:relative;width:560px;height:300px}
+.screens img{display:block;width:240px;height:240px;border-radius:14px;outline:1px solid #4A6491}
+.banner .screens img{position:absolute;top:30px;left:0}
+.banner .screens img:nth-child(2){left:280px;top:30px}
+.banner .extra{display:none}
+</style>
+<script>if(location.search==='?banner')document.documentElement.className='banner'</script>
+<body>
+<div class="text"><img class="mark" src="../../../assets/college-logo-mark.svg" alt="">
+<h1>GeekDesk Ultra</h1><p>Годинник, погода й повітряні тривоги на настільному екрані</p><div class="rule"></div></div>
+<div class="screens"><img src="../screens/home.png" alt=""><img src="../screens/alert-red.png" alt=""><img class="extra" src="../screens/weather.png" alt=""><img class="extra" src="../screens/college.png" alt=""></div>
+</body></html>
