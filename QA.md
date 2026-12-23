@@ -1,6 +1,8 @@
 # QA та приймання
 
-**Stage 8C.36 — HOST PASS / TARGET BUILD PASS / НЕ ВСТАНОВЛЕНО.** Native **594 PASS**, UBSan PASS, LocalAdmin/host runner **13/13**, BearSSL patch ідемпотентний. Firmware gate=0 **642 352 Б**, IRAM **28 903/32 768 Б**, static DRAM **53 448 Б**. Runtime не перевірено. [Звіт](STAGE-8C.36-REPORT.md).
+**Stage 8C.37 — HOST PASS / TARGET BUILD PASS / НЕ ВСТАНОВЛЕНО.** Native **594 PASS**, UBSan PASS, LocalAdmin/host runner **13/13**. Firmware gate=0 **642 176 Б**, IRAM **28 903/32 768 Б**, static DRAM **53 432 Б**. Runtime не перевірено. [Звіт](STAGE-8C.37-REPORT.md).
+
+**Stage 8C.36 — HOST PASS / TARGET BUILD PASS / DEVICE: ОДИН SOFT WDT.** Native **594 PASS**, UBSan PASS, LocalAdmin/host runner **13/13**, BearSSL patch ідемпотентний. Firmware gate=0 **642 352 Б**, IRAM **28 903/32 768 Б**, static DRAM **53 448 Б**. На платі 11,5 хв: Alerts 42/42, погода 2/2, `drawGapMaxMs` 1961 мс, `stackFreeMin` 48 Б. [Звіт](STAGE-8C.36-REPORT.md).
 
 **Stage 8C.35 — HOST PASS / TARGET BUILD PASS / DEVICE ACCEPTANCE BLOCKED.** Native та UBSan: **594 перевірки PASS** кожен; окремі LocalAdmin lifecycle перевірки: **9/9 PASS**; host runner: **3/3 PASS**; BearSSL patch повторно застосовується байт-ідентично. ESP8266 Core 3.1.2 / PlatformIO 4.2.1 build: **637 456 Б**, SHA-256 `6664fe0ea8cac27f2b1c73db0c03e096b4013b57f3b0af50e3ed61b794c5911c`; app slot **633 307/1 044 464 Б**, IRAM **28 915/32 768 Б**, static DRAM **45 536 Б** + `.noinit` **56 Б**; LittleFS readback **11/11**. Приватний gate=1 firmware: **637 456 Б**, SHA-256 `3160a77381250bbea9fc8d9c6715925915024fbd8709791b13403945c4030a64`; він не входить до GitHub або публічного пакета. На цьому Mac не виявлено target USB-UART port, тож C35 не встановлювався і runtime ще не перевірено. Публічний gate=0. [Звіт](STAGE-8C.35-REPORT.md) · [C34 runtime evidence](STAGE-8C.34-REPORT.md).
 

@@ -18,6 +18,7 @@ FILES = (
     "WiFiServerSecureBearSSL.h",
     "WiFiServerSecureBearSSL.cpp",
     "../../ESP8266HTTPClient/src/ESP8266HTTPClient.cpp",
+    "../../../cores/esp8266/core_esp8266_postmortem.cpp",
 )
 SOURCE_DIR = CORE / RELATIVE
 
@@ -49,6 +50,9 @@ with tempfile.TemporaryDirectory(prefix="geekdesk-bearssl-patch-") as temporary:
     source = (fixture_dir / FILES[1]).read_text(encoding="utf-8")
     server_header = (fixture_dir / FILES[2]).read_text(encoding="utf-8")
     http_source = (fixture_core / RELATIVE / FILES[4]).read_text(encoding="utf-8")
+    postmortem = (fixture_core / RELATIVE / FILES[5]).read_text(encoding="utf-8")
+    if "codeWord(values[0])" not in postmortem or "pos, values[0]" in postmortem:
+        raise SystemExit("FAIL: crash dumps can expose raw stack contents.")
     required = (
         "void setSecureTimeout(uint32_t timeout) { _secureTimeout = timeout; }",
         "void setRequestTimeout(uint32_t timeout);",
@@ -93,4 +97,4 @@ with tempfile.TemporaryDirectory(prefix="geekdesk-bearssl-patch-") as temporary:
     if hashes != repeated:
         raise SystemExit("FAIL: applying the BearSSL timeout patch twice changed Core sources.")
 
-print("PASS: BearSSL deadlines and HTTP authorization wiping patch apply and repeat byte-identically (5 Core files).")
+print("PASS: BearSSL deadlines and HTTP authorization wiping patch apply and repeat byte-identically (6 Core files).")

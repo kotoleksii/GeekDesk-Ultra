@@ -12,7 +12,8 @@ source = wifi / "WiFiClientSecureBearSSL.cpp"
 server_header = wifi / "WiFiServerSecureBearSSL.h"
 server_source = wifi / "WiFiServerSecureBearSSL.cpp"
 http_client_source = core / "packages/framework-arduinoespressif8266/libraries/ESP8266HTTPClient/src/ESP8266HTTPClient.cpp"
-for path in (header, source, server_header, server_source, http_client_source):
+postmortem_source = core / "packages/framework-arduinoespressif8266/cores/esp8266/core_esp8266_postmortem.cpp"
+for path in (header, source, server_header, server_source, http_client_source, postmortem_source):
     if not path.is_file():
         sys.exit(f"BLOCKED: ESP8266 Arduino Core source not found: {path}")
 
@@ -783,4 +784,22 @@ elif new_send not in http:
     sys.exit("BLOCKED: unsupported ESP8266 HTTPClient request-header send path")
 write_text_if_changed(http_client_source, http)
 
-print("Applied bounded DNS/TCP/TLS deadlines and wiped HTTP authorization header copies in ESP8266 Arduino Core 3.1.2.")
+# A raw stack dump can hold tokens, passwords or response data. Keep only words in
+# the code address range, which is all the exception decoder needs.
+postmortem = postmortem_source.read_text()
+old_dump = "            pos, values[0], values[1], values[2], values[3], (looksLikeStackFrame)?'<':' ');"
+new_dump = "            pos, codeWord(values[0]), codeWord(values[1]), codeWord(values[2]), codeWord(values[3]), (looksLikeStackFrame)?'<':' ');"
+code_word = """// GeekDesk: print only code addresses so a crash log cannot expose secrets.
+static uint32_t codeWord(uint32_t value) {
+    return (value >= 0x40000000 && value < 0x40300000) ? value : 0;
+}
+
+"""
+dump_start = "static void print_stack(uint32_t start, uint32_t end) {"
+if old_dump in postmortem and dump_start in postmortem:
+    postmortem = postmortem.replace(dump_start, code_word + dump_start, 1).replace(old_dump, new_dump, 1)
+elif new_dump not in postmortem or code_word not in postmortem:
+    sys.exit("BLOCKED: unsupported ESP8266 crash dump code")
+write_text_if_changed(postmortem_source, postmortem)
+
+print("Applied bounded DNS/TCP/TLS deadlines, wiped HTTP authorization header copies and redacted crash dumps in ESP8266 Arduino Core 3.1.2.")

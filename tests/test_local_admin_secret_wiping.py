@@ -10,7 +10,7 @@ PAGE = (ROOT / "web/index.html").read_text(encoding="utf-8")
 
 
 def method_source(name):
-    match = re.search(r"\b(?:bool|void)\s+" + re.escape(name) + r"\s*\([^;]*\)\s*\{", SOURCE, re.DOTALL)
+    match = re.search(r"\b(?:bool|void|PostResult)\s+" + re.escape(name) + r"\s*\([^;]*\)\s*\{", SOURCE, re.DOTALL)
     if not match:
         raise AssertionError(f"method {name} not found")
     start = match.end() - 1
@@ -37,22 +37,23 @@ class LocalAdminSecurityTests(unittest.TestCase):
         self.assertIn("return handlePost(client);", method_source("dispatch"))
         post = method_source("handlePost")
         self.assertIn("sameOrigin()", post)
-        self.assertIn("if (!csrf())", post)
-        self.assertIn('"/api/settings"', post)
-        self.assertLess(post.index("sameOrigin()"), post.index("parseJson(document)"))
-        self.assertLess(post.index("if (!csrf())"), post.index("saveSettings("))
+        self.assertLess(post.index("sameOrigin()"), post.index("applyPost()"))
+        apply = method_source("applyPost")
+        self.assertIn("if (!csrf())", apply)
+        self.assertIn('"/api/settings"', apply)
+        self.assertLess(apply.index("if (!csrf())"), apply.index("saveSettings("))
         self.assertIn('document["csrf"] = csrfToken_;', method_source("sendSettings"))
 
     def test_response_buffers_are_wiped(self):
         self.assertIn("SensitiveBytes wipeOutput(output, sizeof(output));", method_source("headers"))
-        self.assertIn("SensitiveBytes wipeBody(body, sizeof(body));", method_source("sendJsonBody"))
+        self.assertIn("~JsonChunks() { SensitiveBytes wipe(buffer_, sizeof(buffer_)); }", SOURCE)
         self.assertIn("SensitiveBytes wipeDocument(reinterpret_cast<char*>(&document), sizeof(document));", method_source("sendSettings"))
 
     def test_large_response_buffers_do_not_share_a_stack_frame(self):
         self.assertNotIn("StaticJsonDocument", method_source("dispatch"))
-        self.assertNotIn("char body[", method_source("sendJson"))
-        for name in ("sendJsonBody", "headers", "sendStatus", "sendSettings", "handlePost"):
-            self.assertRegex(SOURCE, r"__attribute__\(\(noinline\)\) (?:void|bool) " + name + r"\(")
+        self.assertNotIn("char body[localAdminJsonBodyCapacity]", SOURCE)
+        for name in ("sendJsonBody", "headers", "sendStatus", "sendSettings", "handlePost", "applyPost"):
+            self.assertRegex(SOURCE, r"__attribute__\(\(noinline\)\) (?:void|bool|PostResult) " + name + r"\(")
 
     def test_admin_page_has_no_password_login_or_logout(self):
         self.assertNotIn("loginForm", PAGE)
@@ -62,7 +63,8 @@ class LocalAdminSecurityTests(unittest.TestCase):
         self.assertIn("loadSettings();", PAGE)
 
     def test_authorization_string_value_is_wiped(self):
-        self.assertIn("SensitiveBytes wipeAuthorizationValue(authorizationValue.begin(),authorizationValue.length()+1);", MAIN_SOURCE)
+        self.assertIn("SensitiveBytes wipeValue(value.begin(),value.length()+1);", MAIN_SOURCE)
+        self.assertNotIn("char authorization[", MAIN_SOURCE)
 
     def test_tls_credentials_are_released_when_idle_and_after_each_request(self):
         begin = method_source("begin")

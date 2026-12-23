@@ -20,7 +20,7 @@ class HostRunnerHeaderClassificationTests(unittest.TestCase):
 
     def test_local_admin_reports_the_candidate_revision(self):
         source = (ROOT / "include/geekdesk/LocalAdmin.h").read_text(encoding="utf-8")
-        self.assertIn('document["firmware"] = "Кандидат Stage 8C.36";', source)
+        self.assertIn('document["firmware"] = "Кандидат Stage 8C.37";', source)
 
 
 if __name__ == "__main__":

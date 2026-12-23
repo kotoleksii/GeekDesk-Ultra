@@ -107,21 +107,29 @@ bool readField(JsonVariantConst v,char* out,size_t cap,bool optional=false){
     for(size_t i=0;i<n;++i)if(uint8_t(value[i])<32||uint8_t(value[i])==127)return false;
     memcpy(out,value,n+1);return true;
 }
-bool provision(){
+// Runs in its own frame: building the certificate index needs over 1.4 KB of loop stack.
+__attribute__((noinline)) bool openStorage(){
     // No auto-format, no default credentials, no public setup endpoint.
     // BearSSL may rebuild its certificate index on the approved filesystem.
     LittleFSConfig fsConfig;fsConfig.setAutoFormat(false);LittleFS.setConfig(fsConfig);
     if(!LittleFS.begin()){logBoot(F("Не вдалося змонтувати LittleFS; конфігурацію не завантажено"));return false;}
     if(!settingsStorage.begin()){logBoot(F("Обидва записи налаштувань непридатні; конфігурацію заблоковано, файли збережено"));return false;}
     if(settingsStorage.recovered())logBoot(F("Сховище пошкоджене; використано останній валідний запис"));
-    const PersistentState& stored=settingsStorage.state();
-    if(!settingsController.restore(stored.settings,stored.revision)||!runtime.configure(settingsController.current())){
+    const PersistentState& state=settingsStorage.state();
+    if(!settingsController.restore(state.settings,state.revision)||!runtime.configure(settingsController.current())){
         logBoot(F("Збережені налаштування не пройшли перевірку"));return false;
     }
     certReady=certs.initCertStore(LittleFS,"/certs.idx","/certs.ar")>0;
     if(!certReady)logBoot(F("CertStore відсутній; перевірка зовнішнього TLS недоступна"));
-    char configBytes[1025]{};
-    SensitiveBytes wipeConfig(configBytes,sizeof(configBytes));
+    return true;
+}
+bool provision(){
+    if(!openStorage())return false;
+    const PersistentState& stored=settingsStorage.state();
+    // No request runs during provisioning, so the response buffer can hold the configuration.
+    static_assert(sizeof(body)>=1025,"configuration buffer is too small");
+    char* const configBytes=body;
+    SensitiveBytes wipeConfig(configBytes,1025);
     File file=LittleFS.open("/local.json","r");
     if(!file||file.size()>1024){if(file)file.close();logBoot(F("/local.json відсутній або завеликий; Wi-Fi не запускається"));return false;}
     const size_t configSize=file.size();
@@ -190,6 +198,13 @@ public:
 private:
     char* destination_;size_t capacity_,size_=0;
 };
+// The token must not stay on the stack while TLS runs: a crash dump could expose it.
+__attribute__((noinline)) void addAuthorization(HTTPClient& http){
+    String value;value.reserve(sizeof("Bearer ")+strlen(token));
+    value+=F("Bearer ");value+=token;
+    http.addHeader(F("Authorization"),value);
+    SensitiveBytes wipeValue(value.begin(),value.length()+1);
+}
 Response fetch(const Request& job,const char* url,bool auth){
     Response r;
     const uint32_t transactionStarted=millis();
@@ -237,14 +252,7 @@ Response fetch(const Request& job,const char* url,bool auth){
         return r;
     }
     http.addHeader("Accept-Encoding","identity");http.addHeader("Cache-Control","no-cache");
-    char authorization[sizeof(token)+7]{};
-    SensitiveBytes wipeAuthorization(authorization,sizeof(authorization));
-    if(auth){
-        std::snprintf(authorization,sizeof(authorization),"Bearer %s",token);
-        String authorizationValue(authorization);
-        SensitiveBytes wipeAuthorizationValue(authorizationValue.begin(),authorizationValue.length()+1);
-        http.addHeader(F("Authorization"),authorizationValue);
-    }
+    if(auth)addAuthorization(http);
     const uint32_t requestStarted=millis();
     // Core yield calls service the SDK, not loop(); drawing resumes after this call returns.
     const int code=http.GET();
@@ -331,27 +339,36 @@ Response fetch(const Request& job,const char* url,bool auth){
     Serial.printf_P(PSTR("%s memory: before=%u/%u open=%u/%u after=%u/%u\n"),auth?"Alerts.in.ua":"Open-Meteo",unsigned(freeHeap),unsigned(maxBlock),unsigned(openHeap),unsigned(openBlock),unsigned(ESP.getFreeHeap()),unsigned(ESP.getMaxFreeBlockSize()));
     return r;
 }
-void network(){
-    auto job=runtime.start(certReady,token[0]!=0);if(job.job==Job::None)return;
-    const uint32_t started=millis();
-    if(job.job==Job::Alert){
-        auto r=fetch(job,alertsInUaMapUrl,true);
-        const bool accepted=runtime.completeAlert(job,r.meta,body,r.size);
-        const auto view=runtime.alertView();
-        Serial.printf_P(PSTR("Alerts.in.ua decision: accepted=%u state=%u current=%u threat=%u\n"),unsigned(accepted),unsigned(view.state),unsigned(view.current),unsigned(view.level));
-        serviceForeground(true);persistWarning();
-    }else {char url[512];WeatherSample sample;bool ok=false;
-        if(weatherUrl(url,sizeof(url),runtime.settings().latitude,runtime.settings().longitude)){
-            auto r=fetch(job,url,false);auto t=runtime.time();
-            const bool eligible=r.meta.verifiedTls&&r.meta.exactEndpoint&&r.meta.status==200&&r.meta.completeBody&&t.valid;
-            const bool decoded=eligible&&decodeWeatherBody(body,r.size,t.utcSeconds,sample);
-            ok=decoded;
-            Serial.printf_P(PSTR("Open-Meteo sample: status=%u tls=%u complete=%u bytes=%u decoded=%u\n"),unsigned(r.meta.status),unsigned(r.meta.verifiedTls),unsigned(r.meta.completeBody),unsigned(r.size),unsigned(decoded));
-        }
-        tick();
-        const bool accepted=runtime.completeWeather(job,ok,sample);
-        Serial.printf_P(PSTR("Open-Meteo cache: accepted=%u\n"),unsigned(accepted));
+// Separate frames: fetch() redraws the screen, so its callers must leave room on the 4096-byte loop stack.
+__attribute__((noinline)) void alertRequest(const Request& job){
+    const auto r=fetch(job,alertsInUaMapUrl,true);
+    const bool accepted=runtime.completeAlert(job,r.meta,body,r.size);
+    const auto view=runtime.alertView();
+    Serial.printf_P(PSTR("Alerts.in.ua decision: accepted=%u state=%u current=%u threat=%u\n"),unsigned(accepted),unsigned(view.state),unsigned(view.current),unsigned(view.level));
+    serviceForeground(true);persistWarning();
+}
+__attribute__((noinline)) void completeWeatherRequest(const Request& job,const Response* r){
+    WeatherSample sample;bool ok=false;
+    if(r){
+        const auto t=runtime.time();
+        const bool eligible=r->meta.verifiedTls&&r->meta.exactEndpoint&&r->meta.status==200&&r->meta.completeBody&&t.valid;
+        ok=eligible&&decodeWeatherBody(body,r->size,t.utcSeconds,sample);
+        Serial.printf_P(PSTR("Open-Meteo sample: status=%u tls=%u complete=%u bytes=%u decoded=%u\n"),unsigned(r->meta.status),unsigned(r->meta.verifiedTls),unsigned(r->meta.completeBody),unsigned(r->size),unsigned(ok));
     }
+    tick();
+    const bool accepted=runtime.completeWeather(job,ok,sample);
+    Serial.printf_P(PSTR("Open-Meteo cache: accepted=%u\n"),unsigned(accepted));
+}
+__attribute__((noinline)) void weatherRequest(const Request& job){
+    // HTTPClient copies the URL before fetch() reuses this buffer for the response.
+    if(!weatherUrl(body,512,runtime.settings().latitude,runtime.settings().longitude)){completeWeatherRequest(job,nullptr);return;}
+    const auto r=fetch(job,body,false);
+    completeWeatherRequest(job,&r);
+}
+void network(){
+    const auto job=runtime.start(certReady,token[0]!=0);if(job.job==Job::None)return;
+    const uint32_t started=millis();
+    if(job.job==Job::Alert)alertRequest(job);else weatherRequest(job);
     if(job.job==Job::Alert)recordDuration(started,maxAlertMs,diagnostics.maxAlertCycleMs);
     else recordDuration(started,maxWeatherMs,diagnostics.maxWeatherCycleMs);
 }

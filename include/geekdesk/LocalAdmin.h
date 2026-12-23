@@ -395,12 +395,39 @@ private:
         }
     }
 
-    // Keep the header and body buffers in sibling frames so they never share the 4096-byte loop stack.
+    // Sends serialized JSON in small pieces so the whole body never sits on the 4096-byte loop stack.
+    class JsonChunks {
+    public:
+        JsonChunks(LocalAdmin& owner, BearSSL::WiFiClientSecure& client) : owner_(owner), client_(client) {}
+        ~JsonChunks() { SensitiveBytes wipe(buffer_, sizeof(buffer_)); }
+        size_t write(uint8_t value) {
+            if (failed_) return 0;
+            buffer_[used_++] = value;
+            if (used_ == sizeof(buffer_)) flush();
+            return failed_ ? 0 : 1;
+        }
+        size_t write(const uint8_t* bytes, size_t length) {
+            size_t written = 0;
+            while (written < length && write(bytes[written])) ++written;
+            return written;
+        }
+        bool flush() {
+            if (!failed_ && used_ && !owner_.writeAll(client_, buffer_, used_)) failed_ = true;
+            used_ = 0;
+            return !failed_;
+        }
+    private:
+        LocalAdmin& owner_;
+        BearSSL::WiFiClientSecure& client_;
+        uint8_t buffer_[192];
+        size_t used_ = 0;
+        bool failed_ = false;
+    };
+
     __attribute__((noinline)) void sendJsonBody(BearSSL::WiFiClientSecure& client, const JsonDocument& document, size_t length) {
-        char body[localAdminJsonBodyCapacity];
-        SensitiveBytes wipeBody(body, sizeof(body));
-        if (serializeJson(document, body, sizeof(body)) != length) { responseWriteComplete_ = false; return; }
-        writeAll(client, reinterpret_cast<const uint8_t*>(body), length);
+        JsonChunks output(*this, client);
+        const size_t written = serializeJson(document, output);
+        if (!output.flush() || written != length) responseWriteComplete_ = false;
     }
 
     void sendJson(BearSSL::WiFiClientSecure& client, int status, const JsonDocument& document) {
@@ -460,7 +487,7 @@ private:
         const ClockReading time = runtime_.time();
         const View alert = runtime_.alertView();
         document["device"] = "GeekMagic SmallTV Ultra";
-        document["firmware"] = "Кандидат Stage 8C.36";
+        document["firmware"] = "Кандидат Stage 8C.37";
         const bool online = WiFi.status() == WL_CONNECTED;
         document["wifi"] = online;
         document["wifiDisconnectsObserved"] = wifi_.disconnects();
@@ -576,30 +603,39 @@ private:
     __attribute__((noinline)) void handlePost(BearSSL::WiFiClientSecure& client) {
         if (!sameOrigin() || std::strcmp(request_.contentType, "application/json")) return error(client, 403, "Недозволене джерело запиту");
 
-        StaticJsonDocument<1024> document;
-        SensitiveBytes wipeDocument(reinterpret_cast<char*>(&document), sizeof(document));
-        if (!parseJson(document)) return error(client, 400, "Некоректний запит");
-        if (!csrf()) return error(client, 403, "Недійсний маркер запиту");
-        if (std::strcmp(request_.path, "/api/settings")) return error(client, 404, "Не знайдено");
-        return saveSettings(client, document);
+        // applyPost() releases its 1 KB document before the response needs the stack.
+        const PostResult result = applyPost();
+        if (result.status != 200) return error(client, result.status, result.message);
+        sendSettings(client, 200);
     }
 
-    void saveSettings(BearSSL::WiFiClientSecure& client, JsonDocument& document) {
+    struct PostResult { int status; const char* message; };
+
+    __attribute__((noinline)) PostResult applyPost() {
+        StaticJsonDocument<1024> document;
+        SensitiveBytes wipeDocument(reinterpret_cast<char*>(&document), sizeof(document));
+        if (!parseJson(document)) return {400, "Некоректний запит"};
+        if (!csrf()) return {403, "Недійсний маркер запиту"};
+        if (std::strcmp(request_.path, "/api/settings")) return {404, "Не знайдено"};
+        return saveSettings(document);
+    }
+
+    PostResult saveSettings(JsonDocument& document) {
         JsonVariantConst revision = document["revision"];
         if (!revision.is<uint32_t>() || revision.as<uint32_t>() != settings_.revision())
-            return error(client, 409, "Налаштування змінилися. Оновіть сторінку.");
+            return {409, "Налаштування змінилися. Оновіть сторінку."};
         JsonObjectConst object = document["settings"].as<JsonObjectConst>();
         Settings candidate = settings_.current();
-        if (!parseSettings(object, candidate)) return error(client, 400, "Перевірте параметри та територію.");
+        if (!parseSettings(object, candidate)) return {400, "Перевірте параметри та територію."};
         ChangeSet changes;
         const SaveResult result = settings_.save(candidate, settings_.revision(), storage_, changes);
-        if (result == SaveResult::Conflict) return error(client, 409, "Налаштування змінилися. Оновіть сторінку.");
-        if (result == SaveResult::Invalid) return error(client, 400, "Перевірте параметри та територію.");
-        if (result == SaveResult::StorageError) return error(client, 500, "Не вдалося зберегти налаштування.");
-        if (result == SaveResult::Unchanged) return sendSettings(client, 200);
+        if (result == SaveResult::Conflict) return {409, "Налаштування змінилися. Оновіть сторінку."};
+        if (result == SaveResult::Invalid) return {400, "Перевірте параметри та територію."};
+        if (result == SaveResult::StorageError) return {500, "Не вдалося зберегти налаштування."};
+        if (result == SaveResult::Unchanged) return {200, nullptr};
         if (result == SaveResult::Saved && !runtime_.configure(settings_.current()))
-            return error(client, 503, "Пристрій обробляє попередній запит.");
-        sendSettings(client, 200);
+            return {503, "Пристрій обробляє попередній запит."};
+        return {200, nullptr};
     }
 
     Runtime& runtime_;
