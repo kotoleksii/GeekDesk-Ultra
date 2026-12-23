@@ -26,6 +26,7 @@ struct RendererTestAccess {
     static uint16_t next(const char*& p,const char* end){return DisplayRenderer::next(p,end);}
     static bool hasMediumGlyph(uint16_t cp){return DisplayRenderer::find(DisplayRenderer::medium(),cp).code==cp;}
     static int mediumAdvance(const char* text){return DisplayRenderer::textAdvance(text,DisplayRenderer::medium());}
+    static int bodyAdvance(const char* text){return DisplayRenderer::textAdvance(text,DisplayRenderer::body());}
     static int advance(const char* text){return DisplayRenderer::textAdvance(text,DisplayRenderer::small());}
     static void homeLines(const View& v,const char*& a,const char*& b){DisplayRenderer::homeAlertLines(v,a,b);}
     static const char* label(const View& v){return DisplayRenderer::alertLabel(v);}
@@ -126,7 +127,7 @@ int main(int argc,char** argv){const char* dir=argc>1?argv[1]:nullptr;HostSurfac
     r.render(d,false);parity(s,d,false,"unknown clock preview pixel parity");s.save(dir,"clock-unknown.ppm");
     r.render(d,true);parity(s,d,true,"unknown night preview pixel parity");s.save(dir,"night-unknown.ppm");
     r.invalidate();r.render(d,false);parity(s,d,false,"invalidate restores full frame");
-    {HostSurface home;DisplayRenderer homeRenderer(home);DisplayData active;active.timeValid=true;active.hour=12;active.minute=34;active.weatherKnown=true;active.weatherFresh=true;active.temperature=7;active.icon=DisplayData::WeatherIcon::Cloud;active.alert={State::Active,true,true,true,State::Active,ThreatLevel::Red};homeRenderer.render(active,false,false);unsigned iconPixels=0,labelPixels=0;for(int y=display::homeAlertIconCenterY-12;y<display::homeAlertIconCenterY+12;++y)for(int x=display::homeAlertIconCenterX-12;x<display::homeAlertIconCenterX+12;++x)iconPixels+=home.pixels[y*240+x]==display::critical;for(int y=display::homeAlertTitleBaseline-12;y<display::homeAlertSubtitleBaseline+1;++y)for(int x=display::homeAlertSubtitleX;x<display::homeAlertSubtitleX+display::homeAlertSubtitleWidth;++x)labelPixels+=home.pixels[y*240+x]==display::critical;check(iconPixels>=20,"HomeView active warning uses a red warning icon");check(labelPixels>=20,"HomeView warning label uses the matching alert color");check(std::find(home.pixels.begin(),home.pixels.end(),display::alertPill)==home.pixels.end(),"HomeView warning status has no surrounding capsule");home.save(dir,"home-warning.ppm");}
+    {HostSurface home;DisplayRenderer homeRenderer(home);DisplayData active;active.timeValid=true;active.hour=12;active.minute=34;active.weatherKnown=true;active.weatherFresh=true;active.temperature=7;active.icon=DisplayData::WeatherIcon::Cloud;active.alert={State::Active,true,true,true,State::Active,ThreatLevel::Red};homeRenderer.render(active,false,false);unsigned iconPixels=0,labelPixels=0;for(int y=display::homeAlertIconCenterY-12;y<display::homeAlertIconCenterY+12;++y)for(int x=display::homeAlertIconCenterX-12;x<display::homeAlertIconCenterX+12;++x)iconPixels+=home.pixels[y*240+x]==display::criticalOnNavy;for(int y=display::homeAlertTitleBaseline-12;y<display::homeAlertSubtitleBaseline+1;++y)for(int x=display::homeAlertSubtitleX;x<display::homeAlertSubtitleX+display::homeAlertSubtitleWidth;++x)labelPixels+=home.pixels[y*240+x]==display::criticalOnNavy;check(iconPixels>=20,"HomeView active warning uses a red warning icon");check(labelPixels>=20,"HomeView warning label uses the matching alert color");check(std::find(home.pixels.begin(),home.pixels.end(),display::alertPill)==home.pixels.end(),"HomeView warning status has no surrounding capsule");home.save(dir,"home-warning.ppm");}
     d.timeValid=false;d.alert={State::Active,true,true,true};r.render(d,true);parity(s,d,true,"invalid time with warning remains safe");s.save(dir,"alert-no-time.ppm");
     // Exercise every minute including the midnight rollover and verify incremental parity.
     {
@@ -158,7 +159,7 @@ int main(int argc,char** argv){const char* dir=argc>1?argv[1]:nullptr;HostSurfac
         for(State state:states)for(bool current:{false,true})for(bool warning:{false,true})for(auto level:{ThreatLevel::Unknown,ThreatLevel::Yellow,ThreatLevel::Red}){
             const View view(state,current,warning,warning,state,level);const char* first;const char* second;
             RendererTestAccess::homeLines(view,first,second);
-            homeFits=homeFits&&RendererTestAccess::advance(first)<=display::homeAlertTitleWidth&&RendererTestAccess::advance(second)<=display::homeAlertSubtitleWidth;
+            homeFits=homeFits&&RendererTestAccess::bodyAdvance(first)<=display::homeAlertTitleWidth&&RendererTestAccess::bodyAdvance(second)<=display::homeAlertSubtitleWidth;
             if(warning)labelFits=labelFits&&RendererTestAccess::advance(RendererTestAccess::label(view))<=pill;
         }
         check(homeFits,"every Home alert status fits without truncation");
@@ -166,6 +167,7 @@ int main(int argc,char** argv){const char* dir=argc>1?argv[1]:nullptr;HostSurfac
          for(State st:states2)for(State last:states2)for(bool cur:{false,true})for(bool prev:{false,true})for(auto lv:{ThreatLevel::Unknown,ThreatLevel::Yellow,ThreatLevel::Red}){View v(st,cur,true,prev,last,lv);alertFits=alertFits&&RendererTestAccess::alertTextFits(v);}
          check(alertFits,"every full-screen alert text fits its column and has Body and Title glyphs");
          check(RendererTestAccess::bodyHas(0x2212)&&RendererTestAccess::bodyHas(':')&&RendererTestAccess::bodyHas(0x2026),"Body font covers the clock, minus and ellipsis");}
+        {auto lum=[](Pixel c){auto f=[](double v){return v<=0.03928?v/12.92:std::pow((v+0.055)/1.055,2.4);};return 0.2126*f(((c>>11)&31)/31.0)+0.7152*f(((c>>5)&63)/63.0)+0.0722*f((c&31)/31.0);};check((lum(display::criticalOnNavy)+0.05)/(lum(display::collegeNavy)+0.05)>=4.5,"red Home status text reaches 4.5:1 on brand navy");}
         check(labelFits,"every compact alert label fits Weather, Logo and Silence");
         {   // Medium-weight identity text: weekdays and the official college name.
             const char* medium[]={"Понеділок","Вівторок","Середа","Четвер","П’ятниця","Субота","Неділя","Очікуємо","Запорізький","електротехнічний","фаховий коледж"};

@@ -33,9 +33,9 @@ constexpr int homeCollegeMarkX=16,homeCollegeMarkY=14,homeCollegeMarkSide=40;
 constexpr int homeWeatherIconX=36,homeWeatherIconY=200,homeWeatherIconSide=30;
 constexpr int homeWeatherTempCenterX=84,homeWeatherTempWidth=60;
 // Status column: icon and first line share a row, the second line returns to the column edge.
-constexpr int homeAlertIconCenterX=136,homeAlertIconCenterY=192,homeAlertIconSide=22;
-constexpr int homeAlertTitleX=150,homeAlertTitleWidth=82,homeAlertTitleBaseline=197;
-constexpr int homeAlertSubtitleX=128,homeAlertSubtitleWidth=104,homeAlertSubtitleBaseline=217;
+constexpr int homeAlertIconCenterX=139,homeAlertIconCenterY=191,homeAlertIconSide=22;
+constexpr int homeAlertTitleX=154,homeAlertTitleWidth=78,homeAlertTitleBaseline=197;
+constexpr int homeAlertSubtitleX=128,homeAlertSubtitleWidth=104,homeAlertSubtitleBaseline=218;
 constexpr int homeStatusDividerX=120,homeStatusDividerTop=184,homeStatusDividerBottom=224;
 constexpr Pixel homeStatusDivider=rgb(41,68,112),flatRule=rgb(41,68,112);
 // Full-screen critical alert layout; the clock is deliberately secondary.
@@ -51,7 +51,7 @@ constexpr int alertFreshnessBaseline=139,alertScopeBaseline=157,alertActionBasel
 constexpr int alertTerritoryTop=193,alertTerritoryBaseline=209,alertTimeTop=215,alertTimeBaseline=232;
 constexpr Pixel black=0,foreground=rgb(255,255,255),muted=rgb(161,161,166);
 constexpr Pixel nightForeground=rgb(232,238,247),nightMuted=rgb(174,190,212);
-constexpr Pixel critical=rgb(255,69,58),caution=rgb(255,193,92);
+constexpr Pixel critical=rgb(255,69,58),criticalOnNavy=rgb(255,105,97),caution=rgb(255,193,92);
 constexpr Pixel safeGreen=rgb(48,209,88);
 constexpr Pixel alertPill=rgb(49,19,24),alertPillNight=rgb(35,16,20);
 constexpr Pixel alertPillYellow=rgb(48,40,14),alertPillYellowNight=rgb(35,29,12);

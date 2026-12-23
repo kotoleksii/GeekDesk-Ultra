@@ -162,7 +162,7 @@ private:
     static Pixel alertAccent(const View& alert){
         if(!alert.current)return display::caution;
         if(alert.level==ThreatLevel::Yellow)return display::threatYellow;
-        if(alert.level==ThreatLevel::Red)return display::critical;
+        if(alert.level==ThreatLevel::Red)return display::criticalOnNavy;
         return display::caution;
     }
     static Pixel alertBackground(const View& alert,bool tint){
@@ -177,10 +177,10 @@ private:
         first="Стан";second="невідомий";
         if(alert.current&&alert.state==State::Clear){first="Тривоги";second="немає";}
         else if(alert.warning&&!alert.current){first="Тривога";second="уточнюємо";}
-        else if(alert.current&&alert.state==State::Preliminary){first="Попередня";second="загроза";}
-        else if(alert.current&&alert.state==State::Partial){first="Часткова";second="тривога";}
+        else if(alert.current&&alert.state==State::Preliminary){first="Загроза";second="попередня";}
+        else if(alert.current&&alert.state==State::Partial){first="Тривога";second="часткова";}
         else if(alert.current&&alert.state==State::Active&&alert.level==ThreatLevel::Yellow){first="Жовтий";second="рівень";}
-        else if(alert.current&&alert.state==State::Active){first="Повітряна";second="тривога";}
+        else if(alert.current&&alert.state==State::Active){first="Тривога";second="повітряна";}
     }
     void alertStatus(const DisplayData& d){
         const bool clearState=d.alert.current&&d.alert.state==State::Clear;
@@ -190,8 +190,8 @@ private:
         else warningIconAt(display::homeAlertIconCenterX,display::homeAlertIconCenterY,
                            display::homeAlertIconSide,accent,
                            d.alert.current?d.alert.level:ThreatLevel::Unknown);
-        leftText(first,small(),display::homeAlertTitleX,display::homeAlertTitleBaseline,accent,display::homeAlertTitleWidth);
-        leftText(second,small(),display::homeAlertSubtitleX,display::homeAlertSubtitleBaseline,accent,display::homeAlertSubtitleWidth);
+        leftText(first,body(),display::homeAlertTitleX,display::homeAlertTitleBaseline,accent,display::homeAlertTitleWidth);
+        leftText(second,body(),display::homeAlertSubtitleX,display::homeAlertSubtitleBaseline,accent,display::homeAlertSubtitleWidth);
     }
     void checkIcon(int centerX,int centerY,Pixel color){
         int x0=centerX-7,y0=centerY-1,x1=centerX-2,y1=centerY+5;
