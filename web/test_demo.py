@@ -60,6 +60,10 @@ try:
         page.locator('#reset').click();check(page.locator('#save').is_disabled() and page.locator('#dayBrightness').input_value()=='75','Reset clears dirty state')
         page.locator('#rotate').check();check(page.locator('#rotationRow').is_visible(),'Rotation interval shown when enabled');page.locator('#reset').click();check(not page.locator('#rotationRow').is_visible(),'Rotation interval hidden when disabled')
         page.locator('#rotate').check();page.locator('#rotationSeconds').fill('5');page.locator('#rotate').uncheck();check(page.locator('#rotationRow').is_visible() and not page.locator('#rotationSeconds').evaluate('(e)=>e.validity.valid'),'Invalid rotation field never hidden');page.locator('#reset').click()
+        page.locator('#nightStart').fill('23:30');check(page.evaluate('collect().nightStart')==1410 and page.locator('#nightStart').evaluate('(e)=>e.validity.valid'),'Night start accepts 24-hour text and maps to minutes')
+        page.locator('#nightStart').fill('25:99');check(not page.locator('#nightStart').evaluate('(e)=>e.validity.valid'),'Night start rejects an impossible time')
+        page.locator('#nightStart').fill('2200');check(not page.locator('#nightStart').evaluate('(e)=>e.validity.valid'),'Night start rejects a time without a colon');page.locator('#reset').click()
+        check(page.locator('#nightStart').input_value()=='22:00' and page.locator('#nightEnd').input_value()=='07:00','Night times are shown in 24-hour format regardless of browser locale')
         # Explicit mock of the authenticated status response, not a live device.
         page.evaluate("""()=>{window.fetch=async()=>({ok:true,json:async()=>({device:'Демонстрація',firmware:'Демонстрація',wifi:false,alert:{state:'active',level:'yellow',fresh:true,warning:true}})})}""")
         page.evaluate('refreshStatus()');check(page.locator('#sourceStatus').inner_text()=='Жовтий рівень','Status snapshot shows explicit yellow level')

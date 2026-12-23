@@ -319,7 +319,7 @@ private:
         char b[16];
         if(!known)std::snprintf(b,sizeof(b),"−−°");
         else if(d.temperature<0)std::snprintf(b,sizeof(b),"−%d°",-int(d.temperature));
-        else if(d.temperature>0)std::snprintf(b,sizeof(b),"+%d°",int(d.temperature));
+        else if(d.temperature>0)std::snprintf(b,sizeof(b),"%d°",int(d.temperature));
         else std::snprintf(b,sizeof(b),"0°");
         centered(b,compact(),display::clockWeatherBaseline,known?fg:muted,128,
                  display::homeWeatherTempCenterX,display::homeWeatherTempWidth);

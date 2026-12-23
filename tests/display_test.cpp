@@ -170,7 +170,7 @@ int main(int argc,char** argv){const char* dir=argc>1?argv[1]:nullptr;HostSurfac
         separate=separate&&display::weatherConditionBaseline+top>display::weatherTempBaseline&&display::weatherConditionBaseline+bottom<display::weatherRuleY;
         RendererTestAccess::rows("Макс. −10°",top,bottom);
         separate=separate&&display::weatherRangeHighBaseline+top>display::headerRuleY&&display::weatherRangeLowBaseline+bottom<display::weatherConditionBaseline;
-        RendererTestAccess::rows("Неактуально",top,bottom);
+        RendererTestAccess::rows("Погода неактуальна",top,bottom);
         separate=separate&&display::weatherFreshnessBaseline+top>display::headerRuleY&&display::weatherFreshnessBaseline+bottom<display::weatherStatusStripBottom;
         separate=separate&&display::weatherHeroIconY-display::weatherHeroIconSide/2>=display::weatherStatusStripBottom&&display::weatherHeroIconY+display::weatherHeroIconSide/2<display::weatherConditionBaseline-12;
         RendererTestAccess::rows("0123456789:",top,bottom);
@@ -178,6 +178,8 @@ int main(int argc,char** argv){const char* dir=argc>1?argv[1]:nullptr;HostSurfac
         separate=separate&&display::weatherIconY+display::weatherHourlyIconSide/2<=display::height;
         RendererTestAccess::rows("−0123456789°",top,bottom);
         separate=separate&&display::weatherHourlyTempBaseline+bottom<=display::height&&display::weatherColumnRuleBottom<=display::height;
+        check(RendererTestAccess::advance("Стан невідомий")<=display::weatherAlertWidth&&RendererTestAccess::advance("Тривоги немає")<=display::weatherAlertWidth&&RendererTestAccess::advance("Погода неактуальна")<=display::weatherFreshnessWidth,"Weather header statuses fit without truncation");
+        check(display::weatherHourlyIconSide+4+RendererTestAccess::advance("−100°")<=display::weatherColumnWidth-2,"Weather hourly icon and widest temperature fit one column");
         check(separate,"Weather rows do not overlap and stay on the panel");
         check(display::weatherColumnFirstCenter+2*display::weatherColumnStep+display::weatherColumnStep/2<=display::width,"Weather hourly columns fit the panel");
         bool exact=true,solid=true;uint8_t full[800];std::fill(full,full+800,uint8_t(0xFF));

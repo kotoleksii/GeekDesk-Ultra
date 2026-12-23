@@ -15,7 +15,7 @@ constexpr int weatherCityBaseline=headerTitleBaseline,weatherAlertBaseline=heade
 constexpr int weatherAlertWidth=162,weatherTempBaseline=140,weatherConditionBaseline=176;
 constexpr int weatherRangeHighBaseline=134,weatherRangeLowBaseline=152,weatherRangeRight=224,weatherRangeWidth=90;
 constexpr int weatherHeroIconX=190,weatherHeroIconY=108,weatherHeroIconSide=40;
-constexpr int weatherStatusStripBottom=88,weatherFreshnessBaseline=82,weatherFreshnessWidth=100,weatherFreshnessRight=224;
+constexpr int weatherStatusStripBottom=88,weatherFreshnessBaseline=82,weatherFreshnessWidth=160,weatherFreshnessRight=224;
 constexpr int weatherRuleY=186,weatherColumnWidth=70,weatherColumnFirstCenter=51,weatherColumnStep=70;
 constexpr int weatherHourBaseline=210,weatherIconY=222,weatherHourlyIconSide=22,weatherHourlyTempBaseline=227;
 constexpr int weatherColumnRuleTop=196,weatherColumnRuleBottom=232;
