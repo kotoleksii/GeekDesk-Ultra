@@ -177,6 +177,13 @@ int main(int argc,char** argv){const char* dir=argc>1?argv[1]:nullptr;HostSurfac
          check(m.pixels!=home,"active alert bar pulses on Home");mr.motion(md,false,0,false);check(m.pixels==home,"reduce motion restores the Home alert bar");
          mr.render(md,false,true);const auto full=m.pixels;mr.motion(md,false,500,true);check(m.pixels!=full,"full-screen alert bar pulses");mr.motion(md,false,0,false);check(m.pixels==full,"reduce motion restores the full-screen alert bar");
          md.alert={State::Clear,true,false,false};mr.render(md,false);
+         {// Flicker guard: the colon is repainted in a single pass (no blank frame) and only when a step changes.
+          HostSurface f;DisplayRenderer fr(f);fr.render(md,false);
+          struct Recorder:Surface{HostSurface* inner;unsigned fills=0;void fill(int x,int y,int w,int h,Pixel c)override{++fills;inner->fill(x,y,w,h,c);}void span(int x,int y,const Pixel* p,unsigned n)override{inner->span(x,y,p,n);}};
+          Recorder rec;rec.inner=&f;DisplayRenderer tracked(rec);tracked.render(md,false);rec.fills=0;tracked.motion(md,false,500,true);
+          check(rec.fills==0,"colon pulse paints with spans only, never clearing its area first");
+          unsigned changes=0;uint8_t last=motion::colonLevel(0,true);for(uint32_t t=0;t<2000;t+=100){const uint8_t v=motion::colonLevel(t,true);changes+=v!=last;last=v;}
+          check(changes<=20&&motion::quantised(247)==240&&motion::quantised(248)==255,"colon level changes in coarse steps");}
          check(motion::wave(0,2000)==0&&motion::wave(1000,2000)==255&&motion::wave(2000,2000)==0,"motion wave reaches 0 and 255 once per period");
          check(motion::colonLevel(0,true)==motion::colonFloor&&motion::colonLevel(1000,true)==255&&motion::colonLevel(123,false)==255,"colon never dims below its floor and is static when reduced");
          check(motion::barLevel(0,true)==motion::barFloor&&motion::barLevel(777,false)==255,"alert bar pulse is subtle and static when reduced");

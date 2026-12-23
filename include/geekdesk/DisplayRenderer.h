@@ -41,7 +41,8 @@ public:
         }
         if(colon!=colonLevel_&&validTime(d)){colonLevel_=colon;int x=display::clockLeft;
             for(unsigned i=0;i<2;++i)x+=find(large(),i?'0'+d.hour%10:'0'+d.hour/10).advance;
-            const auto g=find(large(),':');clear(x,display::clockTop,g.advance,display::clockBottom-display::clockTop);glyph(large(),g,x,display::clockBaseline,colonColor());}
+            // No clear first: the glyph box covers every pixel of the old colon, so one pass replaces it without a blank frame.
+            glyph(large(),find(large(),':'),x,display::clockBaseline,colonColor());}
         if(warning&&bar!=barLevel_){barLevel_=bar;homeAlertBar(d);}
         (void)night;
     }
