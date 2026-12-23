@@ -15,7 +15,7 @@ constexpr int weatherCityBaseline=headerTitleBaseline,weatherAlertBaseline=heade
 constexpr int weatherAlertWidth=162,weatherTempBaseline=140,weatherConditionBaseline=176;
 constexpr int weatherRangeHighBaseline=134,weatherRangeLowBaseline=152,weatherRangeRight=224,weatherRangeWidth=90;
 constexpr int weatherHeroIconX=190,weatherHeroIconY=108,weatherHeroIconSide=40;
-constexpr int weatherStatusStripBottom=88,weatherFreshnessBaseline=82,weatherFreshnessWidth=100,weatherFreshnessRight=224;
+constexpr int weatherStatusStripBottom=88,weatherFreshnessBaseline=82,weatherFreshnessWidth=160,weatherFreshnessRight=224;
 constexpr int weatherRuleY=186,weatherColumnWidth=70,weatherColumnFirstCenter=51,weatherColumnStep=70;
 constexpr int weatherHourBaseline=210,weatherIconY=222,weatherHourlyIconSide=22,weatherHourlyTempBaseline=227;
 constexpr int weatherColumnRuleTop=196,weatherColumnRuleBottom=232;
@@ -61,8 +61,8 @@ constexpr Pixel collegeNavy=rgb(0,35,94),collegeGold=rgb(255,182,0);
 constexpr Pixel collegeNightNavy=collegeNavy,collegeNightGold=collegeGold;
 constexpr int collegeLogoCanvasSide=240,collegeLogoBadgeX=8,collegeLogoBadgeY=8,collegeLogoBadgeSide=28;
 // College identity card: vector mark above the full institution name.
-constexpr int collegeCardMarkSide=100,collegeCardMarkY=14,collegeCardNameWidth=216;
-constexpr int collegeCardLine1=150,collegeCardLine2=174,collegeCardLine3=198;
+constexpr int collegeCardMarkSide=100,collegeCardMarkY=26,collegeCardNameWidth=216;
+constexpr int collegeCardLine1=162,collegeCardLine2=186,collegeCardLine3=210;
 constexpr int collegeAlertPillX=18,collegeAlertPillY=220,collegeAlertPillWidth=204,collegeAlertPillHeight=18,collegeAlertBaseline=233;
 constexpr int silenceLogoSide=36,silenceLogoY=19,silenceTimeBaseline=132,silenceDividerY=150;
 constexpr int silenceFirstBaseline=178,silenceSecondBaseline=199;

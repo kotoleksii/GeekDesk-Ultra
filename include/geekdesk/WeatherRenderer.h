@@ -32,7 +32,7 @@ public:
         if(clock.alert.warning&&!allowAlertOverride){if(valid_)r_.invalidate();r_.render(clock,night);valid_=false;return;}
         Model m; m.known=v.known;m.fresh=v.fresh;m.daily=v.daily;m.day=v.sample.day;m.sky=v.sample.sky;m.temperature=v.sample.temperature;m.low=v.sample.low;m.high=v.sample.high;m.night=night;
         std::snprintf(m.alertStatus,sizeof(m.alertStatus),"%s",clock.alert.warning?DisplayRenderer::alertLabel(clock.alert):
-                      clock.alert.current&&clock.alert.state==State::Clear?"Тривоги немає":"Стан тривоги невідомий");
+                      clock.alert.current&&clock.alert.state==State::Clear?"Тривоги немає":"Стан невідомий");
         m.alertColor=clock.alert.warning?DisplayRenderer::alertAccent(clock.alert):
                      clock.alert.current&&clock.alert.state==State::Clear?display::safeGreen:display::caution;
         std::snprintf(m.city,sizeof(m.city),"%s",city?city:"Запоріжжя");
@@ -75,10 +75,12 @@ public:
                                     display::weatherColumnRuleBottom-display::weatherColumnRuleTop,display::flatRule);
                     if(slot.hour>=0)std::snprintf(b,sizeof(b),"%02d:00",int(slot.hour));else std::snprintf(b,sizeof(b),"--:--");
                     r_.centered(b,r_.small(),display::weatherHourBaseline,muted,48,x,display::forecastWidth);
-                    r_.weatherSymbol(x-17,display::weatherIconY,weatherIcon(slot.sky,slot.day),fg,night,
-                                     display::weatherHourlyIconSide);
+                    // Icon and temperature form one pair, centered as a unit in its column.
                     formatTemp(b,sizeof(b),slot.temperature);
-                    r_.centered(b,r_.small(),display::weatherHourlyTempBaseline,fg,48,x+14,display::forecastWidth/2);
+                    const int side=display::weatherHourlyIconSide,gap=4,pair=side+gap+DisplayRenderer::textAdvance(b,r_.small());
+                    const int left=x-pair/2;
+                    r_.weatherSymbol(left+side/2,display::weatherIconY,weatherIcon(slot.sky,slot.day),fg,night,side);
+                    r_.leftText(b,r_.small(),left+side+gap,display::weatherHourlyTempBaseline,fg,display::weatherColumnWidth-side-gap-2);
                 }
             }else r_.centered("Прогноз недоступний",r_.small(),display::weatherIconY+5,muted);
         }else{
@@ -87,8 +89,8 @@ public:
             rule(display::weatherRuleY);
             r_.centered("Прогноз недоступний",r_.small(),display::weatherIconY+5,muted);
         }
-        if(m.known&&!m.fresh)r_.rightText("Неактуально",r_.small(),display::weatherFreshnessRight,display::weatherFreshnessBaseline,
-                                          display::caution,display::weatherFreshnessWidth);
+        if(m.known&&!m.fresh)r_.leftText("Погода неактуальна",r_.small(),display::flatMargin,display::weatherFreshnessBaseline,
+                                         display::caution,display::weatherFreshnessWidth);
         r_.background_=nullptr;r_.backgroundContext_=nullptr;
     }
 private:
