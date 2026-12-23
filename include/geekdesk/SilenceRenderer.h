@@ -45,7 +45,7 @@ public:
             r_.warningIconAt(40,display::silenceAlertPillY+display::silenceAlertPillHeight/2,
                              14,accent,data.alert.current?data.alert.level:ThreatLevel::Unknown);
             r_.centered(DisplayRenderer::alertLabel(data.alert),DisplayRenderer::small(),230,accent,48,
-                        132,164);
+                        display::silenceAlertTextCenterX,display::silenceAlertTextWidth);
         }
 
         lastAlert_=data.alert;lastTimeValid_=data.timeValid;lastHour_=data.hour;lastMinute_=data.minute;

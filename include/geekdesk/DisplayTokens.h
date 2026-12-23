@@ -8,11 +8,11 @@ namespace display {
 constexpr int width=240,height=240,center=120,inset=10,textWidth=220;
 constexpr int forecastWidth=43,forecastStep=45;
 // Weather hierarchy: current conditions, hourly surface, independent status footer.
-constexpr int weatherCityBaseline=22,weatherTempBaseline=123,weatherConditionBaseline=143;
-constexpr int weatherRangeBaseline=163;
+constexpr int weatherCityBaseline=22,weatherTempBaseline=122,weatherConditionBaseline=139;
+constexpr int weatherRangeBaseline=155;
 constexpr int weatherHeroIconX=120,weatherHeroIconY=50,weatherHeroIconSide=40;
-constexpr int weatherHourBaseline=176,weatherIconY=191,weatherHourlyIconSide=20,weatherHourlyTempBaseline=212;
-constexpr int weatherFooterTop=214,weatherFreshnessBaseline=225,weatherAlertBaseline=238;
+constexpr int weatherHourBaseline=171,weatherIconY=183,weatherHourlyIconSide=20,weatherHourlyTempBaseline=205;
+constexpr int weatherFooterTop=208,weatherFreshnessBaseline=221,weatherAlertBaseline=236;
 constexpr int weatherFreshnessCenterX=120,weatherFreshnessWidth=180,weatherAlertCenterX=120,weatherAlertWidth=208;
 // Clock bands are disjoint: clearing one never erases another.
 // Keep the date optically centered against the college mark in the shared header.
@@ -26,8 +26,8 @@ constexpr int alertPillX=21,alertPillY=216,alertPillWidth=198,alertPillHeight=20
 constexpr int homeCollegeMarkX=8,homeCollegeMarkY=8,homeCollegeMarkSide=28;
 constexpr int homeWeatherIconX=43,homeWeatherIconY=181,homeWeatherIconSide=30;
 constexpr int homeWeatherTempCenterX=82,homeWeatherTempWidth=62;
-constexpr int homeAlertIconCenterX=139,homeAlertIconCenterY=181,homeAlertIconSide=30;
-constexpr int homeAlertTextCenterX=195,homeAlertTextWidth=74;
+constexpr int homeAlertIconCenterX=136,homeAlertIconCenterY=181,homeAlertIconSide=26;
+constexpr int homeAlertTextCenterX=194,homeAlertTextWidth=88;
 constexpr int homeAlertTitleBaseline=178,homeAlertSubtitleBaseline=195;
 constexpr int homeStatusDividerX=120,homeStatusDividerTop=164,homeStatusDividerBottom=202;
 constexpr Pixel homeStatusDivider=rgb(41,68,112);
@@ -48,6 +48,7 @@ constexpr Pixel sun=rgb(255,214,10),cloud=rgb(232,239,247),rain=rgb(109,198,255)
 constexpr Pixel weatherMuted=rgb(216,234,250),precipitation=rgb(139,213,255);
 constexpr Pixel nightCard=rgb(29,10,13),dayCard=rgb(27,63,105),darkCard=rgb(25,38,59);
 constexpr Pixel faceCard=rgb(33,32,33),faceWeatherCard=rgb(25,59,99),faceTick=rgb(99,99,102);
+constexpr int faceWeatherIconSide=24;
 constexpr int faceFooterTop=214,faceFooterBaseline=231,analogCenterY=105;
 constexpr Pixel weatherFooter=rgb(12,26,44);
 constexpr Pixel collegeNavy=rgb(0,35,94),collegeGold=rgb(255,182,0);
@@ -56,7 +57,7 @@ constexpr int collegeLogoCanvasSide=240,collegeLogoBadgeX=8,collegeLogoBadgeY=8,
 constexpr int collegeAlertPillX=18,collegeAlertPillY=220,collegeAlertPillWidth=204,collegeAlertPillHeight=18,collegeAlertBaseline=233;
 constexpr int silenceLogoSide=36,silenceLogoY=19,silenceTimeBaseline=132,silenceDividerY=150;
 constexpr int silenceFirstBaseline=178,silenceSecondBaseline=199;
-constexpr int silenceAlertPillX=18,silenceAlertPillY=215,silenceAlertPillWidth=204,silenceAlertPillHeight=20;
+constexpr int silenceAlertPillX=18,silenceAlertPillY=215,silenceAlertPillWidth=204,silenceAlertPillHeight=20,silenceAlertTextCenterX=132,silenceAlertTextWidth=164;
 constexpr Pixel text(bool night){return night?nightForeground:foreground;}
 constexpr Pixel secondary(bool night){return night?nightMuted:muted;}
 }

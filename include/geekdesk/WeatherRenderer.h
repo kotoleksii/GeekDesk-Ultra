@@ -88,7 +88,7 @@ public:
     }
 private:
     struct Slot{int16_t temperature=0;Condition sky=Condition::Unknown;int8_t hour=-1;bool day=false;};
-    struct Model{char city[96]{},alertStatus[48]{};bool known=false,fresh=false,daily=false,day=false,night=false;Pixel alertColor=display::caution;Condition sky=Condition::Unknown;int16_t temperature=0,low=0,high=0;uint8_t count=0;Slot hours[5];};
+    struct Model{char city[96]{},alertStatus[64]{};bool known=false,fresh=false,daily=false,day=false,night=false;Pixel alertColor=display::caution;Condition sky=Condition::Unknown;int16_t temperature=0,low=0,high=0;uint8_t count=0;Slot hours[5];};
     DisplayRenderer& r_;Model last_;bool valid_=false;
     static bool same(const Model& a,const Model& b){return a.fresh==b.fresh&&a.alertColor==b.alertColor&&std::strcmp(a.alertStatus,b.alertStatus)==0&&sameWeatherContent(a,b);}
     static bool sameWeatherContent(const Model& a,const Model& b){if(std::strcmp(a.city,b.city)||a.known!=b.known||a.daily!=b.daily||a.day!=b.day||a.night!=b.night||a.sky!=b.sky||a.temperature!=b.temperature||a.low!=b.low||a.high!=b.high||a.count!=b.count)return false;for(unsigned i=0;i<a.count;++i){const auto& x=a.hours[i];const auto& y=b.hours[i];if(x.temperature!=y.temperature||x.sky!=y.sky||x.hour!=y.hour||x.day!=y.day)return false;}return true;}
