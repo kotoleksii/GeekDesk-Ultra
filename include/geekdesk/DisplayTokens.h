@@ -39,6 +39,13 @@ constexpr int homeAlertSubtitleX=128,homeAlertSubtitleWidth=104,homeAlertSubtitl
 constexpr int homeStatusDividerX=120,homeStatusDividerTop=184,homeStatusDividerBottom=224;
 constexpr Pixel homeStatusDivider=rgb(41,68,112),flatRule=rgb(41,68,112);
 // Full-screen critical alert layout; the clock is deliberately secondary.
+// Alert screen v2: Body 17 px and Title 26 px, left aligned, hairline rules.
+constexpr int alertBarHeight=4,alertMarginX=16,alertRuleWidth=208,alertMarkX=16,alertMarkY=14,alertMarkSide=28;
+constexpr int alertHeaderTop=14,alertHeaderHeight=28,alertHeaderBaseline=34,alertRuleY=52;
+constexpr int alertTerritoryX=56,alertTerritoryWidth=112,alertTimeX=172,alertTimeWidth=52,alertTimeRight=224;
+constexpr int alertIconSide=48,alertIconY=66,alertTitleX=76,alertTitleWidth=148,alertTitle1Baseline=92,alertTitle2Baseline=120;
+constexpr int alertSubBaseline=150,alertSubRuleY=162,alertAction1Baseline=194,alertAction2Baseline=224;
+constexpr Pixel alertHeaderText=rgb(235,235,240),alertHeaderMuted=rgb(170,170,176),alertSubText=rgb(215,205,195),alertRule=rgb(56,56,60);
 constexpr int alertIconSize=48,alertIconTop=18,alertTitleBaseline=91,alertSubtitleBaseline=115;
 constexpr int alertFreshnessBaseline=139,alertScopeBaseline=157,alertActionBaseline=184;
 constexpr int alertTerritoryTop=193,alertTerritoryBaseline=209,alertTimeTop=215,alertTimeBaseline=232;
