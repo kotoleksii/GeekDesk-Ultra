@@ -12,6 +12,7 @@ struct Settings {
     uint16_t territory = 0; // Unconfigured, not clear.
     uint8_t dayBrightness = 80, nightBrightness = 10;
     bool nightEnabled = true, rotate = false;
+    bool weatherCard = true, collegeCard = true, minuteOfSilence = true; // optional rotation cards; alerts are never optional.
     bool reduceMotion = false; // true: no pulse, no fade; persisted in flags bit 2.
     uint16_t nightStart = 1320, nightEnd = 420, rotationSeconds = 30;
     Face face = Face::Digital, nightFace = Face::Follow;
@@ -36,7 +37,7 @@ inline bool validCity(const char* s, size_t cap) {
 }
 inline bool validSettings(const Settings& s){return validCity(s.city,sizeof(s.city))&&s.latitude>=-90000000&&s.latitude<=90000000&&s.longitude>=-180000000&&s.longitude<=180000000&&(!s.territory||trustedTerritory(s.territory))&&s.dayBrightness<=100&&s.nightBrightness<=100&&s.nightStart<1440&&s.nightEnd<1440&&(!s.nightEnabled||s.nightStart!=s.nightEnd)&&uint8_t(s.face)<=3&&uint8_t(s.nightFace)<=4&&s.rotationSet<=1&&s.rotationSeconds>=10&&s.rotationSeconds<=300;}
 inline bool nightAt(const Settings& s,bool timeValid,uint16_t minute){return timeValid&&s.nightEnabled&&minute<1440&&s.nightStart!=s.nightEnd&&(s.nightStart<s.nightEnd?(minute>=s.nightStart&&minute<s.nightEnd):(minute>=s.nightStart||minute<s.nightEnd));}
-inline bool sameSettings(const Settings& a,const Settings& b){return !std::strcmp(a.city,b.city)&&a.latitude==b.latitude&&a.longitude==b.longitude&&a.territory==b.territory&&a.dayBrightness==b.dayBrightness&&a.nightBrightness==b.nightBrightness&&a.nightEnabled==b.nightEnabled&&a.nightStart==b.nightStart&&a.nightEnd==b.nightEnd&&a.rotate==b.rotate&&a.rotationSeconds==b.rotationSeconds&&a.face==b.face&&a.nightFace==b.nightFace&&a.rotationSet==b.rotationSet&&a.reduceMotion==b.reduceMotion;}
+inline bool sameSettings(const Settings& a,const Settings& b){return !std::strcmp(a.city,b.city)&&a.latitude==b.latitude&&a.longitude==b.longitude&&a.territory==b.territory&&a.dayBrightness==b.dayBrightness&&a.nightBrightness==b.nightBrightness&&a.nightEnabled==b.nightEnabled&&a.nightStart==b.nightStart&&a.nightEnd==b.nightEnd&&a.rotate==b.rotate&&a.rotationSeconds==b.rotationSeconds&&a.face==b.face&&a.nightFace==b.nightFace&&a.rotationSet==b.rotationSet&&a.reduceMotion==b.reduceMotion&&a.weatherCard==b.weatherCard&&a.collegeCard==b.collegeCard&&a.minuteOfSilence==b.minuteOfSilence;}
 struct ChangeSet {bool weather=false,alert=false,display=false;};
 enum class SaveResult {Saved,Unchanged,Invalid,Conflict,StorageError};
 class SettingsStore {
@@ -57,7 +58,7 @@ public:
         if(!store.commit(s,revision_+1))return SaveResult::StorageError;
         changes.weather=std::strcmp(s.city,value_.city)||s.latitude!=value_.latitude||s.longitude!=value_.longitude;
         changes.alert=s.territory!=value_.territory;
-        changes.display=s.reduceMotion!=value_.reduceMotion||s.dayBrightness!=value_.dayBrightness||s.nightBrightness!=value_.nightBrightness||s.nightEnabled!=value_.nightEnabled||s.nightStart!=value_.nightStart||s.nightEnd!=value_.nightEnd||s.rotate!=value_.rotate||s.rotationSeconds!=value_.rotationSeconds||s.face!=value_.face||s.nightFace!=value_.nightFace||s.rotationSet!=value_.rotationSet;
+        changes.display=s.reduceMotion!=value_.reduceMotion||s.weatherCard!=value_.weatherCard||s.collegeCard!=value_.collegeCard||s.minuteOfSilence!=value_.minuteOfSilence||s.dayBrightness!=value_.dayBrightness||s.nightBrightness!=value_.nightBrightness||s.nightEnabled!=value_.nightEnabled||s.nightStart!=value_.nightStart||s.nightEnd!=value_.nightEnd||s.rotate!=value_.rotate||s.rotationSeconds!=value_.rotationSeconds||s.face!=value_.face||s.nightFace!=value_.nightFace||s.rotationSet!=value_.rotationSet;
         value_=s;++revision_;return SaveResult::Saved;
     }
 private: Settings value_;uint32_t revision_=1;

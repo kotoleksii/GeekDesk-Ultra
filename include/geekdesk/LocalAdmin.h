@@ -438,6 +438,7 @@ private:
         value["nightStart"] = settings.nightStart; value["nightEnd"] = settings.nightEnd;
         value["rotate"] = settings.rotate; value["rotationSeconds"] = settings.rotationSeconds;
         value["face"] = uint8_t(settings.face); value["nightFace"] = uint8_t(settings.nightFace); value["rotationSet"] = settings.rotationSet; value["reduceMotion"] = settings.reduceMotion;
+        value["weatherCard"] = settings.weatherCard; value["collegeCard"] = settings.collegeCard; value["minuteOfSilence"] = settings.minuteOfSilence;
         document["revision"] = settings_.revision();
         document["csrf"] = csrfToken_;
         sendJson(client, status, document);
@@ -544,10 +545,20 @@ private:
         result.nightFace = static_cast<Face>(n);
         if (!integer(object["rotationSet"], 0, 1, n)) return false;
         result.rotationSet = uint8_t(n);
-        // Optional so that an older page keeps the current choice instead of resetting it.
-        if (!object["reduceMotion"].isNull()) { if (!object["reduceMotion"].is<bool>()) return false; result.reduceMotion = object["reduceMotion"].as<bool>(); }
-        else result.reduceMotion = settings_.current().reduceMotion;
+        // Optional switches: an older page keeps the current choice instead of resetting it.
+        const Settings& current = settings_.current();
+        if (!optionalBool(object["reduceMotion"], current.reduceMotion, result.reduceMotion) ||
+            !optionalBool(object["weatherCard"], current.weatherCard, result.weatherCard) ||
+            !optionalBool(object["collegeCard"], current.collegeCard, result.collegeCard) ||
+            !optionalBool(object["minuteOfSilence"], current.minuteOfSilence, result.minuteOfSilence)) return false;
         return validSettings(result);
+    }
+
+    static bool optionalBool(JsonVariantConst value, bool fallback, bool& out) {
+        if (value.isNull()) { out = fallback; return true; }
+        if (!value.is<bool>()) return false;
+        out = value.as<bool>();
+        return true;
     }
 
     void dispatch(BearSSL::WiFiClientSecure& client) {
