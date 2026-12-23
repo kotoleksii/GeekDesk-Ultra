@@ -1,4 +1,8 @@
-# GeekDesk Ultra — Stage 8C.35 network runtime candidate
+# GeekDesk Ultra — Stage 8C.36 network runtime candidate
+
+## Stage 8C.36 — коротші мережеві паузи та вимірювання TLS
+
+CPU працює на 160 МГц, невдалий TLS handshake одразу скидає з’єднання, а Alerts.in.ua завжди використовує малий TLS-буфер. Новий журнал показує тривалість DNS/TCP/TLS і стан heap. Мережевий запит лишається синхронним; на платі C36 ще не перевірено. [Звіт C36](STAGE-8C.36-REPORT.md).
 
 ## Stage 8C.35 — завершення TLS-дедлайну та менший стартовий heap
 
