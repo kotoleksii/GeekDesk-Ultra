@@ -63,7 +63,7 @@ void tick(){
 }
 void onTime(){timeEvent=true;}
 void logBoot(const __FlashStringHelper* message){Serial.print(F("GEEKDESK: "));Serial.println(message);}
-void logLocalAdminFailure(){Serial.printf("LocalAdmin: startup_failed reason=%u\n",unsigned(localAdmin.startError()));}
+void logLocalAdminFailure(){Serial.printf_P(PSTR("LocalAdmin: startup_failed reason=%u\n"),unsigned(localAdmin.startError()));}
 bool calendar(uint64_t utc,DisplayData& d){
     const time_t t=static_cast<time_t>(utc);if(uint64_t(t)!=utc)return false;
     tm local{};if(!localtime_r(&t,&local))return false;
@@ -116,21 +116,29 @@ bool readField(JsonVariantConst v,char* out,size_t cap,bool optional=false){
     for(size_t i=0;i<n;++i)if(uint8_t(value[i])<32||uint8_t(value[i])==127)return false;
     memcpy(out,value,n+1);return true;
 }
-bool provision(){
+// Runs in its own frame: building the certificate index needs over 1.4 KB of loop stack.
+__attribute__((noinline)) bool openStorage(){
     // No auto-format, no default credentials, no public setup endpoint.
     // BearSSL may rebuild its certificate index on the approved filesystem.
     LittleFSConfig fsConfig;fsConfig.setAutoFormat(false);LittleFS.setConfig(fsConfig);
     if(!LittleFS.begin()){logBoot(F("Не вдалося змонтувати LittleFS; конфігурацію не завантажено"));return false;}
     if(!settingsStorage.begin()){logBoot(F("Обидва записи налаштувань непридатні; конфігурацію заблоковано, файли збережено"));return false;}
     if(settingsStorage.recovered())logBoot(F("Сховище пошкоджене; використано останній валідний запис"));
-    const PersistentState& stored=settingsStorage.state();
-    if(!settingsController.restore(stored.settings,stored.revision)||!runtime.configure(settingsController.current())){
+    const PersistentState& state=settingsStorage.state();
+    if(!settingsController.restore(state.settings,state.revision)||!runtime.configure(settingsController.current())){
         logBoot(F("Збережені налаштування не пройшли перевірку"));return false;
     }
     certReady=certs.initCertStore(LittleFS,"/certs.idx","/certs.ar")>0;
     if(!certReady)logBoot(F("CertStore відсутній; перевірка зовнішнього TLS недоступна"));
-    char configBytes[1025]{};
-    SensitiveBytes wipeConfig(configBytes,sizeof(configBytes));
+    return true;
+}
+bool provision(){
+    if(!openStorage())return false;
+    const PersistentState& stored=settingsStorage.state();
+    // No request runs during provisioning, so the response buffer can hold the configuration.
+    static_assert(sizeof(body)>=1025,"configuration buffer is too small");
+    char* const configBytes=body;
+    SensitiveBytes wipeConfig(configBytes,1025);
     File file=LittleFS.open("/local.json","r");
     if(!file||file.size()>1024){if(file)file.close();logBoot(F("/local.json відсутній або завеликий; Wi-Fi не запускається"));return false;}
     const size_t configSize=file.size();
@@ -199,19 +207,26 @@ public:
 private:
     char* destination_;size_t capacity_,size_=0;
 };
+// The token must not stay on the stack while TLS runs: a crash dump could expose it.
+__attribute__((noinline)) void addAuthorization(HTTPClient& http){
+    String value;value.reserve(sizeof("Bearer ")+strlen(token));
+    value+=F("Bearer ");value+=token;
+    http.addHeader(F("Authorization"),value);
+    SensitiveBytes wipeValue(value.begin(),value.length()+1);
+}
 Response fetch(const Request& job,const char* url,bool auth){
     Response r;
     const uint32_t transactionStarted=millis();
     tick();
     const uint32_t freeHeap=ESP.getFreeHeap();
     const uint32_t maxBlock=ESP.getMaxFreeBlockSize();
-    const bool useSmallTlsBuffers=!auth||freeHeap<35000UL||maxBlock<20000UL;
-    const uint32_t minimumHeap=useSmallTlsBuffers?24000UL:35000UL;
-    const uint32_t minimumBlock=useSmallTlsBuffers?16000UL:20000UL;
+    // TLS record buffers live in the Core patch's static 9120-byte arena, so the former 24000-byte heap
+    // floor drops by that amount. The largest remaining allocation is the 3720-byte BearSSL context.
+    constexpr uint32_t minimumHeap=14880UL,minimumBlock=6000UL;
     const bool preflightOk=!runtime.cancelled()&&certReady&&runtime.time().valid&&freeHeap>=minimumHeap&&maxBlock>=minimumBlock;
     if(!preflightOk){
-        if(auth)Serial.printf("Alerts.in.ua preflight denied: heap=%u maxBlock=%u minHeap=%u minBlock=%u cert=%u time=%u cancelled=%u\n",unsigned(freeHeap),unsigned(maxBlock),unsigned(minimumHeap),unsigned(minimumBlock),unsigned(certReady),unsigned(runtime.time().valid),unsigned(runtime.cancelled()));
-        if(!auth)Serial.printf("weather preflight denied: heap=%u maxBlock=%u cert=%u time=%u cancelled=%u\n",unsigned(freeHeap),unsigned(maxBlock),unsigned(certReady),unsigned(runtime.time().valid),unsigned(runtime.cancelled()));
+        if(auth)Serial.printf_P(PSTR("Alerts.in.ua preflight denied: heap=%u maxBlock=%u minHeap=%u minBlock=%u cert=%u time=%u cancelled=%u\n"),unsigned(freeHeap),unsigned(maxBlock),unsigned(minimumHeap),unsigned(minimumBlock),unsigned(certReady),unsigned(runtime.time().valid),unsigned(runtime.cancelled()));
+        if(!auth)Serial.printf_P(PSTR("weather preflight denied: heap=%u maxBlock=%u cert=%u time=%u cancelled=%u\n"),unsigned(freeHeap),unsigned(maxBlock),unsigned(certReady),unsigned(runtime.time().valid),unsigned(runtime.cancelled()));
         return r;
     }
     // Share the scheduler's total request budget across DNS, TCP, TLS and HTTP I/O.
@@ -223,13 +238,19 @@ Response fetch(const Request& job,const char* url,bool auth){
     if(sessionValid&&uint32_t(millis()-sessionSavedAt)>=600000UL){session=BearSSL::Session();sessionValid=false;}
     BearSSL::WiFiClientSecure client;client.setCertStore(&certs);client.setSession(&session);client.setSecureTimeout(auth?6000:4000);client.setTimeout(1000);
     const bool useMfln=!auth;
-    if(useSmallTlsBuffers){
-        // Weather requires 4096-byte MFLN; low-heap Alerts uses an 8192-byte TLS input buffer.
-        if(!client.setSSLVersion(BR_TLS12,BR_TLS12)){
-            if(auth)logBoot(F("Alerts.in.ua TLS 1.2 недоступний"));
-            return r;
-        }
-        client.setBufferSizes(useMfln?4096:8192,512);
+    // Weather requires 4096-byte MFLN; Alerts uses an 8192-byte TLS input buffer.
+    if(!client.setSSLVersion(BR_TLS12,BR_TLS12)){
+        if(auth)logBoot(F("Alerts.in.ua TLS 1.2 недоступний"));
+        return r;
+    }
+    client.setBufferSizes(useMfln?4096:8192,512);
+    // Alerts.in.ua offers equally trusted ECDSA P-384 and RSA chains and prefers ECDSA. P-384 verification
+    // is slow enough here to miss the handshake deadline, so offer only forward-secret RSA suites.
+    static const uint16_t alertCiphers[] PROGMEM={BR_TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
+        BR_TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,BR_TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384};
+    if(auth&&!client.setCiphers(alertCiphers,sizeof(alertCiphers)/sizeof(alertCiphers[0]))){
+        logBoot(F("Alerts.in.ua: не вдалося задати набір шифрів"));
+        return r;
     }
     const uint64_t monoNow=runtime.monotonicNow();
     client.setRequestTimeout(job.deadline>monoNow?uint32_t(job.deadline-monoNow):0);
@@ -240,19 +261,14 @@ Response fetch(const Request& job,const char* url,bool auth){
         return r;
     }
     http.addHeader("Accept-Encoding","identity");http.addHeader("Cache-Control","no-cache");
-    char authorization[sizeof(token)+7]{};
-    SensitiveBytes wipeAuthorization(authorization,sizeof(authorization));
-    if(auth){
-        std::snprintf(authorization,sizeof(authorization),"Bearer %s",token);
-        String authorizationValue(authorization);
-        SensitiveBytes wipeAuthorizationValue(authorizationValue.begin(),authorizationValue.length()+1);
-        http.addHeader(F("Authorization"),authorizationValue);
-    }
+    if(auth)addAuthorization(http);
     const uint32_t requestStarted=millis();
     // Core yield calls service the SDK, not loop(); drawing resumes after this call returns.
     const int code=http.GET();
     const uint32_t getMs=millis()-requestStarted;
     const int sslError=client.getLastSSLError();
+    const BearSSL::HandshakeStats handshake=client.handshakeStats();
+    const uint32_t openHeap=ESP.getFreeHeap(),openBlock=ESP.getMaxFreeBlockSize();
     const bool connectionAlive=useMfln&&client.connected();
     const bool mflnNegotiated=useMfln&&client.getMFLNStatus()!=0;
     const bool mflnOk=!useMfln||(connectionAlive&&mflnNegotiated);
@@ -263,7 +279,7 @@ Response fetch(const Request& job,const char* url,bool auth){
         if(auth)logBoot(F("Alerts.in.ua: TLS MFLN 4096 не узгоджено; відповідь відхилено"));
         else logBoot(F("Open-Meteo: TLS MFLN 4096 не узгоджено; відповідь відхилено"));
     }
-    if(useMfln)Serial.printf("weather HTTPS: status=%d connected=%u mfln4096=%u heap=%u maxBlock=%u\n",code,unsigned(connectionAlive),unsigned(mflnOk),unsigned(ESP.getFreeHeap()),unsigned(ESP.getMaxFreeBlockSize()));
+    if(useMfln)Serial.printf_P(PSTR("weather HTTPS: status=%d connected=%u mfln4096=%u heap=%u maxBlock=%u\n"),code,unsigned(connectionAlive),unsigned(mflnOk),unsigned(ESP.getFreeHeap()),unsigned(ESP.getMaxFreeBlockSize()));
     const auto age=http.header("Age");
     const int length=http.getSize();const auto encoding=http.header("Content-Encoding");const auto transfer=http.header("Transfer-Encoding");
     const bool hasContentLength=http.hasHeader("Content-Length");
@@ -278,7 +294,7 @@ Response fetch(const Request& job,const char* url,bool auth){
     const bool closeDelimited=framing==HttpBodyFraming::CloseDelimited;
     const bool chunkedWeather=!auth&&framing==HttpBodyFraming::Chunked;
     const bool identityEncoding=response.identityEncoding;
-    if(useMfln)Serial.printf("Open-Meteo framing: code=%d parsedLength=%d hasLength=%u headerLength=%u hasTransfer=%u chunked=%u encodingIdentity=%u agePresent=%u framing=%u mfln=%u alive=%u\n",code,length,unsigned(hasContentLength),unsigned(contentLength.length()!=0),unsigned(hasTransferEncoding),unsigned(chunkedWeather),unsigned(identityEncoding),unsigned(r.meta.cacheAgeKnown),unsigned(framing),unsigned(mflnOk),unsigned(connectionAlive));
+    if(useMfln)Serial.printf_P(PSTR("Open-Meteo framing: code=%d parsedLength=%d hasLength=%u headerLength=%u hasTransfer=%u chunked=%u encodingIdentity=%u agePresent=%u framing=%u mfln=%u alive=%u\n"),code,length,unsigned(hasContentLength),unsigned(contentLength.length()!=0),unsigned(hasTransferEncoding),unsigned(chunkedWeather),unsigned(identityEncoding),unsigned(r.meta.cacheAgeKnown),unsigned(framing),unsigned(mflnOk),unsigned(connectionAlive));
     // Alerts.in.ua uses HTTP/1.0 and may delimit an identity body by connection close.
     // Weather accepts exact Content-Length or a single bounded chunked identity body.
     if(mflnOk&&response.bodyAccepted()&&(fixedLength||closeDelimited)){
@@ -325,31 +341,43 @@ Response fetch(const Request& job,const char* url,bool auth){
     timing.sampledAtMs=millis();timing.valid=true;
     if(r.meta.verifiedTls&&!sessionValid){sessionSavedAt=millis();sessionValid=true;}
     if(runtime.cancelled()||job.job==Job::None)r.meta.completeBody=false;
-    if(auth)Serial.printf("Alerts.in.ua HTTPS: httpCode=%d sslError=%d status=%u tls=%u smallBuffer=%u mfln4096=%u complete=%u bytes=%u heap=%u maxBlock=%u\n",code,sslError,unsigned(r.meta.status),unsigned(r.meta.verifiedTls),unsigned(useSmallTlsBuffers),unsigned(mflnNegotiated),unsigned(r.meta.completeBody),unsigned(r.size),unsigned(ESP.getFreeHeap()),unsigned(ESP.getMaxFreeBlockSize()));
-    Serial.printf("%s timing: GET=%lu ms body=%lu ms close=%lu ms total=%lu ms\n",auth?"Alerts.in.ua":"Open-Meteo",static_cast<unsigned long>(getMs),static_cast<unsigned long>(bodyMs),static_cast<unsigned long>(closeMs),static_cast<unsigned long>(totalMs));
+    if(auth)Serial.printf_P(PSTR("Alerts.in.ua HTTPS: httpCode=%d sslError=%d status=%u tls=%u mfln4096=%u complete=%u bytes=%u heap=%u maxBlock=%u\n"),code,sslError,unsigned(r.meta.status),unsigned(r.meta.verifiedTls),unsigned(mflnNegotiated),unsigned(r.meta.completeBody),unsigned(r.size),unsigned(ESP.getFreeHeap()),unsigned(ESP.getMaxFreeBlockSize()));
+    Serial.printf_P(PSTR("%s timing: GET=%lu ms body=%lu ms close=%lu ms total=%lu ms\n"),auth?"Alerts.in.ua":"Open-Meteo",static_cast<unsigned long>(getMs),static_cast<unsigned long>(bodyMs),static_cast<unsigned long>(closeMs),static_cast<unsigned long>(totalMs));
+    // Before = preflight, open = after GET with TLS buffers held, after = transport closed.
+    Serial.printf_P(PSTR("%s connect: dns=%lu ms tcp=%lu ms tls=%lu ms maxStep=%lu ms resumed=%u cpu=%u MHz\n"),auth?"Alerts.in.ua":"Open-Meteo",static_cast<unsigned long>(handshake.dnsMs),static_cast<unsigned long>(handshake.tcpMs),static_cast<unsigned long>(handshake.tlsMs),static_cast<unsigned long>(handshake.maxStepMs),unsigned(handshake.resumed),unsigned(ESP.getCpuFreqMHz()));
+    Serial.printf_P(PSTR("%s memory: before=%u/%u open=%u/%u after=%u/%u\n"),auth?"Alerts.in.ua":"Open-Meteo",unsigned(freeHeap),unsigned(maxBlock),unsigned(openHeap),unsigned(openBlock),unsigned(ESP.getFreeHeap()),unsigned(ESP.getMaxFreeBlockSize()));
     return r;
 }
-void network(){
-    auto job=runtime.start(certReady,token[0]!=0);if(job.job==Job::None)return;
-    const uint32_t started=millis();
-    if(job.job==Job::Alert){
-        auto r=fetch(job,alertsInUaMapUrl,true);
-        const bool accepted=runtime.completeAlert(job,r.meta,body,r.size);
-        const auto view=runtime.alertView();
-        Serial.printf("Alerts.in.ua decision: accepted=%u state=%u current=%u threat=%u\n",unsigned(accepted),unsigned(view.state),unsigned(view.current),unsigned(view.level));
-        serviceForeground(true);persistWarning();
-    }else {char url[512];WeatherSample sample;bool ok=false;
-        if(weatherUrl(url,sizeof(url),runtime.settings().latitude,runtime.settings().longitude)){
-            auto r=fetch(job,url,false);auto t=runtime.time();
-            const bool eligible=r.meta.verifiedTls&&r.meta.exactEndpoint&&r.meta.status==200&&r.meta.completeBody&&t.valid;
-            const bool decoded=eligible&&decodeWeatherBody(body,r.size,t.utcSeconds,sample);
-            ok=decoded;
-            Serial.printf("Open-Meteo sample: status=%u tls=%u complete=%u bytes=%u decoded=%u\n",unsigned(r.meta.status),unsigned(r.meta.verifiedTls),unsigned(r.meta.completeBody),unsigned(r.size),unsigned(decoded));
-        }
-        tick();
-        const bool accepted=runtime.completeWeather(job,ok,sample);
-        Serial.printf("Open-Meteo cache: accepted=%u\n",unsigned(accepted));
+// Separate frames: fetch() redraws the screen, so its callers must leave room on the 4096-byte loop stack.
+__attribute__((noinline)) void alertRequest(const Request& job){
+    const auto r=fetch(job,alertsInUaMapUrl,true);
+    const bool accepted=runtime.completeAlert(job,r.meta,body,r.size);
+    const auto view=runtime.alertView();
+    Serial.printf_P(PSTR("Alerts.in.ua decision: accepted=%u state=%u current=%u threat=%u\n"),unsigned(accepted),unsigned(view.state),unsigned(view.current),unsigned(view.level));
+    serviceForeground(true);persistWarning();
+}
+__attribute__((noinline)) void completeWeatherRequest(const Request& job,const Response* r){
+    WeatherSample sample;bool ok=false;
+    if(r){
+        const auto t=runtime.time();
+        const bool eligible=r->meta.verifiedTls&&r->meta.exactEndpoint&&r->meta.status==200&&r->meta.completeBody&&t.valid;
+        ok=eligible&&decodeWeatherBody(body,r->size,t.utcSeconds,sample);
+        Serial.printf_P(PSTR("Open-Meteo sample: status=%u tls=%u complete=%u bytes=%u decoded=%u\n"),unsigned(r->meta.status),unsigned(r->meta.verifiedTls),unsigned(r->meta.completeBody),unsigned(r->size),unsigned(ok));
     }
+    tick();
+    const bool accepted=runtime.completeWeather(job,ok,sample);
+    Serial.printf_P(PSTR("Open-Meteo cache: accepted=%u\n"),unsigned(accepted));
+}
+__attribute__((noinline)) void weatherRequest(const Request& job){
+    // HTTPClient copies the URL before fetch() reuses this buffer for the response.
+    if(!weatherUrl(body,512,runtime.settings().latitude,runtime.settings().longitude)){completeWeatherRequest(job,nullptr);return;}
+    const auto r=fetch(job,body,false);
+    completeWeatherRequest(job,&r);
+}
+void network(){
+    const auto job=runtime.start(certReady,token[0]!=0);if(job.job==Job::None)return;
+    const uint32_t started=millis();
+    if(job.job==Job::Alert)alertRequest(job);else weatherRequest(job);
     if(job.job==Job::Alert)recordDuration(started,maxAlertMs,diagnostics.maxAlertCycleMs);
     else recordDuration(started,maxWeatherMs,diagnostics.maxWeatherCycleMs);
 }
@@ -365,6 +393,7 @@ void startNormal(bool preprovisioned){
         if(!localAdmin.begin())logLocalAdminFailure();
     }else provision();
     tick();ready=true;lastDraw=millis();draw();
+    Serial.printf_P(PSTR("boot memory: heap=%u maxBlock=%u\n"),unsigned(ESP.getFreeHeap()),unsigned(ESP.getMaxFreeBlockSize()));
 }
 #if GD_RECOVERY_PRIVATE && defined(GD_RECOVERY_UNIFIED) && GD_RECOVERY_UNIFIED
 void enterRecovery(){
@@ -416,9 +445,10 @@ void loop(){
     if(!adminStartAttempted&&WiFi.status()==WL_CONNECTED&&adminIp!=IPAddress(0,0,0,0)){
         adminStartAttempted=true;
         if(!localAdmin.begin())logLocalAdminFailure();
+        Serial.printf_P(PSTR("LocalAdmin memory: heap=%u maxBlock=%u\n"),unsigned(ESP.getFreeHeap()),unsigned(ESP.getMaxFreeBlockSize()));
     }
     if(localAdmin.active()&&WiFi.status()==WL_CONNECTED&&adminIp!=IPAddress(0,0,0,0)&&adminIp!=lastAdminIp){
-        Serial.printf("LocalAdmin: https://%u.%u.%u.%u/ (без пароля, локальна підмережа)\n",unsigned(adminIp[0]),unsigned(adminIp[1]),unsigned(adminIp[2]),unsigned(adminIp[3]));
+        Serial.printf_P(PSTR("LocalAdmin: https://%u.%u.%u.%u/ (без пароля, локальна підмережа)\n"),unsigned(adminIp[0]),unsigned(adminIp[1]),unsigned(adminIp[2]),unsigned(adminIp[3]));
         lastAdminIp=adminIp;
     }
     serviceForeground();
@@ -431,7 +461,7 @@ void loop(){
     }
     network();
     serviceForeground();
-    if(uint32_t(millis()-lastDiagnostic)>=60000){lastDiagnostic=millis();Serial.printf("heap=%u maxBlock=%u drawGapMaxMs=%lu alertMaxMs=%lu weatherMaxMs=%lu adminMaxMs=%lu\n",ESP.getFreeHeap(),ESP.getMaxFreeBlockSize(),static_cast<unsigned long>(maxDrawGap),static_cast<unsigned long>(maxAlertMs),static_cast<unsigned long>(maxWeatherMs),static_cast<unsigned long>(maxAdminMs));}
+    if(uint32_t(millis()-lastDiagnostic)>=60000){lastDiagnostic=millis();Serial.printf_P(PSTR("heap=%u maxBlock=%u drawGapMaxMs=%lu alertMaxMs=%lu weatherMaxMs=%lu adminMaxMs=%lu stackFreeMin=%u\n"),ESP.getFreeHeap(),ESP.getMaxFreeBlockSize(),static_cast<unsigned long>(maxDrawGap),static_cast<unsigned long>(maxAlertMs),static_cast<unsigned long>(maxWeatherMs),static_cast<unsigned long>(maxAdminMs),unsigned(ESP.getFreeContStack()));}
 #if GD_RECOVERY_PRIVATE && defined(GD_RECOVERY_UNIFIED) && GD_RECOVERY_UNIFIED
     recoveryCore.observeNormal(ready&&WiFi.status()==WL_CONNECTED&&WiFi.localIP()!=IPAddress(0,0,0,0));
 #endif
