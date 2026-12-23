@@ -309,14 +309,6 @@ private:
         collegeLogoMark(display::homeCollegeMarkX,display::homeCollegeMarkY,display::homeCollegeMarkSide,
                         tint?display::collegeNightGold:display::collegeGold,backgroundColor_);
     }
-    // Antialiased original monochrome pictograms; fixed 48-pixel row storage.
-    void warningIcon(Pixel accent,ThreatLevel level){
-        const uint8_t* mask=level==ThreatLevel::Yellow?kAlertYellowMask:level==ThreatLevel::Red?kAlertRedMask:kAlertUnknownMask;
-        for(unsigned y=0;y<display::alertIconSize;++y){
-            for(unsigned x=0;x<display::alertIconSize;++x){const unsigned i=y*display::alertIconSize+x;const unsigned b=readByte(mask+i/2);row_[x]=shade(accent,i%2?b&15:b>>4);}
-            s_.span(display::center-display::alertIconSize/2,display::alertIconTop+int(y),row_,display::alertIconSize);
-        }
-    }
     // Both information faces use exactly the same antialiased weather symbols.
     void weatherSymbol(int x,int y,DisplayData::WeatherIcon kind,Pixel monochrome,bool tint,int size){
         using I=DisplayData::WeatherIcon;
