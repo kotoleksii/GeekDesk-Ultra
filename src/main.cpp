@@ -90,7 +90,7 @@ void draw(){
     const uint8_t level=motion::fadeInBrightness(now-screenChangedAt,f.policy.brightness,ramp);
     if(level!=lastBrightness){analogWrite(backlight,100-level);lastBrightness=level;}
     renderer->render(f.display,f.weather,runtime.settings().city,f.policy.screen,f.policy.nightTint,forecastHour,
-                     f.policy.allowAlertOverride);
+                     f.policy.allowAlertOverride,f.bootLevel);
     renderer->motion(f.display,f.policy.screen,f.policy.nightTint,now,motionOn);
 }
 // Foreground checkpoints only: never render or re-enter HTTP from a TLS callback.
