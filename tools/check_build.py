@@ -92,6 +92,10 @@ required = {".data", ".noinit", ".text", ".text1", ".irom0.text", ".rodata", ".b
 if not required.issubset(sections):
     sys.exit("BLOCKED: could not read all ESP8266 memory sections from ELF.")
 
+objdump = size_tool.with_name(size_tool.name.replace("elf-size", "elf-objdump"))
+if subprocess.run([sys.executable, str(ROOT / "tools/check_stack.py"), str(objdump), str(ELF)]).returncode:
+    sys.exit("FAIL: LocalAdmin stack budget check did not pass.")
+
 iram = sections[".text"] + sections[".text1"]
 dram = sections[".data"] + sections[".rodata"] + sections[".bss"]
 dram_with_noinit = dram + sections[".noinit"]

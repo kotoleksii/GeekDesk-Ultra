@@ -76,6 +76,8 @@ with tempfile.TemporaryDirectory(prefix="geekdesk-bearssl-patch-") as temporary:
         raise SystemExit("FAIL: failed handshake cleanup must drop buffered records without a blocking flush.")
     if "const HandshakeStats& handshakeStats() const" not in header or "_handshakeStats.maxStepMs = stepMs" not in source or "_handshakeStats.resumed = " not in source:
         raise SystemExit("FAIL: TLS connection timing diagnostics are missing.")
+    if source.count("GeekDesk shared TLS record arena") != 1 or "arenaSize = 9120" not in source:
+        raise SystemExit("FAIL: shared TLS record arena is missing.")
     if "GeekDesk accepted-client handshake deadline" not in server_header:
         raise SystemExit("FAIL: accepted-client TLS handshake timeout is missing.")
     if "wipeString(_headers);" not in http_source or "sending request header (redacted)" not in http_source:

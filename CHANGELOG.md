@@ -1,6 +1,6 @@
 # Changelog — GeekDesk Ultra
 
-**Stage 8C.36 — коротші мережеві паузи.** CPU 160 МГц, скидання TCP після невдалого TLS handshake, завжди малий TLS-буфер Alerts.in.ua та журнал фаз з’єднання й heap. Native **594/594**, ESP8266 build PASS; на платі не запускали. [Звіт](STAGE-8C.36-REPORT.md).
+**Stage 8C.36 — стек LocalAdmin, пам’ять TLS і коротші мережеві паузи.** Усунено переповнення стека в `/api/status`, TLS-буфери перенесено у спільну статичну область. CPU 160 МГц, скидання TCP після невдалого TLS handshake, завжди малий TLS-буфер Alerts.in.ua та журнал фаз з’єднання й heap. Native **594/594**, ESP8266 build PASS; на платі не запускали. [Звіт](STAGE-8C.36-REPORT.md).
 
 **Stage 8C.35 — дедлайн TLS і heap LocalAdmin.** При завершенні абсолютного TLS deadline BearSSL закриває сокет, щоб HTTPClient не продовжував приймати буферизовані байти. LocalAdmin перевіряє наявність і розмір PEM файлів на старті, а розбирає їх лише для реального LAN клієнта. Межі пам’яті, TLS перевірка, framing і fail-closed поведінка не послаблювалися. Це кандидат; C34 runtime ще не був стабільний і production не підтверджено. [Звіт](STAGE-8C.35-REPORT.md).
 

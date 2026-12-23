@@ -589,6 +589,40 @@ if new_wait not in s:
         sys.exit("BLOCKED: unsupported ESP8266 client handshake result")
     s = s[:wait_at] + new_wait + s[wait_at + len(old_wait):]
 
+# Upstream clients and LocalAdmin never run TLS at the same time. One static arena
+# for their record buffers keeps heap fragmentation from refusing a connection.
+s = replace_block(
+    s,
+    "std::shared_ptr<unsigned char> WiFiClientSecureCtx::_alloc_iobuf(size_t sz)",
+    "\nbool WiFiClientSecureCtx::_connectSSL(const char* hostName) {",
+    """std::shared_ptr<unsigned char> WiFiClientSecureCtx::_alloc_iobuf(size_t sz)
+{ // GeekDesk shared TLS record arena; falls back to heap if it is already in use
+  constexpr size_t arenaSize = 9120; // 8192 + 325 receive and 512 + 85 transmit, 4-byte aligned
+  alignas(4) static unsigned char arena[arenaSize];
+  static size_t arenaUsed = 0;
+  static unsigned arenaUsers = 0;
+  const size_t aligned = (sz + 3) & ~size_t(3);
+  if (aligned <= arenaSize - arenaUsed) {
+    unsigned char *block = arena + arenaUsed;
+    arenaUsed += aligned;
+    ++arenaUsers;
+    return std::shared_ptr<unsigned char>(block, [sz](unsigned char *p) {
+      // Record buffers hold decrypted headers and tokens.
+      volatile unsigned char *bytes = p;
+      for (size_t i = 0; i < sz; ++i) bytes[i] = 0;
+      if (!--arenaUsers) arenaUsed = 0;
+    });
+  }
+  return std::shared_ptr<unsigned char>(new (std::nothrow) unsigned char[sz], std::default_delete<unsigned char[]>());
+}
+
+// Called by connect() to do the actual SSL setup and handshake.
+// Returns if the SSL handshake succeeded.
+""",
+    "GeekDesk shared TLS record arena",
+    "TLS record buffer allocation",
+)
+
 # Preserve stream timeouts during accepted server TLS setup as well.
 for signature, end_signature, label in (
     ("bool WiFiClientSecureCtx::_connectSSLServerRSA(", "\nbool WiFiClientSecureCtx::_connectSSLServerEC(", "RSA server TLS setup"),
