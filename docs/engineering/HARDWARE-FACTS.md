@@ -1,6 +1,6 @@
 # HARDWARE-FACTS — Stage 8A.2
 
-**Stage 8C.2 — поточний SOURCE NOT APPROVED (partial).** DIO / 4 MiB / 40 MHz, pinned offline factory ZIP, оцінка переходу 4M3M→4M1M, авторизований read-only post-Loader export кандидатної старої FS. Build-only `python3 tools/build_wireless_deployment.py --factory-zip PATH`. Target BLOCKED_TOOLCHAIN; physical write/activation та network write routes DISABLED. Повна передміграційна копія й незалежне відновлення відсутні. [Звіт](STAGE-8C.2-REPORT.md).
+**Stage 8C.2 — поточний SOURCE NOT APPROVED (partial).** DIO / 4 MiB / 40 MHz, pinned offline factory ZIP, оцінка переходу 4M3M→4M1M, авторизований read-only post-Loader export кандидатної старої FS. Build-only `python3 tools/build_wireless_deployment.py --factory-zip PATH`. Target BLOCKED_TOOLCHAIN; physical write/activation та network write routes DISABLED. Повна передміграційна копія й незалежне відновлення відсутні. [Звіт](../stages/STAGE-8C.2-REPORT.md).
 
 Дата перевірки: 2026-12-20. Стан: **MCU/Flash і мережеві сервіси частково перевірені; дисплей, restore і повна кваліфікація відкриті**.
 
@@ -39,7 +39,7 @@ W5.3 Mac build: заголовки Unified DIO, Loader DOUT, обидва 4 MiB 
 
 - Порт `/dev/cu.usbserial-0001` — CP2102 USB-UART. Read-only `esptool flash_id` підтвердив ESP8266EX, кристал 26 MHz, JEDEC manufacturer `0xC4` / device `0x6016`, Flash 4 MiB.
 - Зроблено дві незалежні повні read-only копії. `tools/verify_factory_backup.py --expected-size 4194304` підтвердив різні файли однакового розміру й однаковий SHA-256 `798b361b226802c7c9e3389cd78b8e93ad1bc3b46c22aef384c8858520494657`.
-- Копії збережено поза source tree у `/Users/kotoleksii/Documents/ChatGPT/GeekDesk-Ultra/Stage8C.12-PRIVATE-HARDWARE-BACKUP/` (каталог 0700, файли 0600). Backup вміст не переглядали. Перевірку відновлення на тестовій платі не виконували.
+- Копії збережено поза source tree у приватному локальному каталозі (каталог 0700, файли 0600). Backup вміст не переглядали. Перевірку відновлення на тестовій платі не виконували.
 - Після backup 185 секунд пасивного serial читання не отримали байтів; read-only `chip_id` без reset отримав ROM-відповідь ESP8266. Плата була в bootloader mode, тому активна runtime-прошивка та мережеві сервіси не перевірені.
 - Перший після backup 75-секундний capture невідомої прошивки двічі показав `mfln4096=0`; формат логу не збігався зі Stage 8C.12. Після користувацьки дозволеного firmware-only запису Stage 8C.12 serial capture підтвердив Alerts HTTP 200/TLS і прийняття UID 12, а також Open-Meteo MFLN 4096 і прийняття 996-Б chunked forecast. Деталі: `QA-serial-stage8C12-hardware-followup.log`.
 - Перша приватна firmware+LittleFS пара з passwordless LocalAdmin і HomeView-подібним logo interstitial записана й верифікована. Wi‑Fi/Alerts сервіси та малий logo mark підтверджені. LocalAdmin не стартує; після відкладеного запуску серійний лог повідомив про недоступний/непридатний cert або key. Приватні PEM-файли офлайн розпакували з LittleFS; OpenSSL підтвердив їх і пару, IP SAN також правильний. Підготовлено diagnostic firmware-only image із safe numeric error code; вона ще не на платі. Поточний LittleFS із Wi‑Fi/Alerts і P‑256 сертифікатом лишається записаним. Browser TLS і settings POST ще не перевірені. Сертифікат самопідписаний.

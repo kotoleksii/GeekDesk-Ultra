@@ -178,7 +178,7 @@ def main() -> int:
     print(f"Archive: {archive.relative_to(ROOT)} ({size} bytes)")
     print(f"Archive SHA-256 sidecar: {sidecar.relative_to(ROOT)}")
     print("Excluded: .pio, artifacts, previous-stage manifests, raw QA logs, archive sidecars, OS caches and private credentials")
-    print("Status: source candidate only; public GD_VERIFIED_HARDWARE=0; device installation status is documented in STAGE-8C.37-REPORT.md")
+    print("Status: source candidate only; public GD_VERIFIED_HARDWARE=0; device installation status is documented in docs/stages/STAGE-8C.37-REPORT.md")
     return 0
 
 
