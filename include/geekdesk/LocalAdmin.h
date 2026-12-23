@@ -437,7 +437,7 @@ private:
         value["nightBrightness"] = settings.nightBrightness; value["nightEnabled"] = settings.nightEnabled;
         value["nightStart"] = settings.nightStart; value["nightEnd"] = settings.nightEnd;
         value["rotate"] = settings.rotate; value["rotationSeconds"] = settings.rotationSeconds;
-        value["face"] = uint8_t(settings.face); value["nightFace"] = uint8_t(settings.nightFace); value["rotationSet"] = settings.rotationSet;
+        value["face"] = uint8_t(settings.face); value["nightFace"] = uint8_t(settings.nightFace); value["rotationSet"] = settings.rotationSet; value["reduceMotion"] = settings.reduceMotion;
         document["revision"] = settings_.revision();
         document["csrf"] = csrfToken_;
         sendJson(client, status, document);
@@ -544,6 +544,9 @@ private:
         result.nightFace = static_cast<Face>(n);
         if (!integer(object["rotationSet"], 0, 1, n)) return false;
         result.rotationSet = uint8_t(n);
+        // Optional so that an older page keeps the current choice instead of resetting it.
+        if (!object["reduceMotion"].isNull()) { if (!object["reduceMotion"].is<bool>()) return false; result.reduceMotion = object["reduceMotion"].as<bool>(); }
+        else result.reduceMotion = settings_.current().reduceMotion;
         return validSettings(result);
     }
 

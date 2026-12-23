@@ -56,7 +56,7 @@ inline bool encode(const PersistentState& state, uint8_t* out, size_t capacity, 
     put32(p, uint32_t(state.settings.latitude)); put32(p, uint32_t(state.settings.longitude));
     put16(p, state.settings.territory);
     *p++ = state.settings.dayBrightness; *p++ = state.settings.nightBrightness;
-    *p++ = uint8_t((state.settings.nightEnabled ? 1 : 0) | (state.settings.rotate ? 2 : 0));
+    *p++ = uint8_t((state.settings.nightEnabled ? 1 : 0) | (state.settings.rotate ? 2 : 0) | (state.settings.reduceMotion ? 4 : 0));
     put16(p, state.settings.nightStart); put16(p, state.settings.nightEnd); put16(p, state.settings.rotationSeconds);
     *p++ = uint8_t(cityLength); std::memcpy(p, state.settings.city, cityLength); p += cityLength;
     *p++ = uint8_t(state.settings.face); *p++ = uint8_t(state.settings.nightFace); *p++ = state.settings.rotationSet;
@@ -83,8 +83,8 @@ inline bool decode(const uint8_t* bytes, size_t size, PersistentState& out) {
     candidate.settings.territory = get16(p);
     candidate.settings.dayBrightness = *p++; candidate.settings.nightBrightness = *p++;
     const uint8_t flags = *p++;
-    if (flags & 0xfc) return false;
-    candidate.settings.nightEnabled = (flags & 1) != 0; candidate.settings.rotate = (flags & 2) != 0;
+    if (flags & 0xf8) return false;
+    candidate.settings.nightEnabled = (flags & 1) != 0; candidate.settings.rotate = (flags & 2) != 0; candidate.settings.reduceMotion = (flags & 4) != 0;
     candidate.settings.nightStart = get16(p); candidate.settings.nightEnd = get16(p); candidate.settings.rotationSeconds = get16(p);
     const uint8_t cityLength = *p++;
     if (!cityLength || cityLength > sizeof(candidate.settings.city) - 1 || payloadLength != (extended ? 30 : 27) + cityLength) return false;

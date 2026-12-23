@@ -2,6 +2,7 @@
 #include "DisplayPolicy.h"
 #include "DisplayGlyphs.h"
 #include "DisplayGlyphsAlert.h"
+#include "Motion.h"
 #include "DisplayTokens.h"
 #include "CollegeLogoMask.h"
 #include "AlertIcons.h"
@@ -29,6 +30,23 @@ class DisplayRenderer {
 public:
     explicit DisplayRenderer(Surface& s):s_(s){}
     void invalidate(){ initialized_=false; }
+    // Repaints only the clock colon and the alert accent bar at a new intensity; never delays a state change.
+    void motion(const DisplayData& d,bool night,uint32_t ms,bool enabled){
+        if(!initialized_)return;
+        const uint8_t colon=motion::colonLevel(ms,enabled),bar=motion::barLevel(ms,enabled);
+        const bool warning=d.alert.warning;
+        if(warningScreen_){
+            if(bar!=barLevel_){barLevel_=bar;const State kind=d.alert.current?d.alert.state:d.alert.lastKnown;const bool retained=d.alert.previouslyActive&&kind!=State::Active;
+                const auto level=retained?ThreatLevel::Unknown:d.alert.level;
+                s_.fill(0,0,display::width,display::alertBarHeight,pulsed(level==ThreatLevel::Red?red:level==ThreatLevel::Yellow?display::threatYellow:display::caution));}
+            return;
+        }
+        if(colon!=colonLevel_&&validTime(d)){colonLevel_=colon;int x=display::clockLeft;
+            for(unsigned i=0;i<2;++i)x+=find(large(),i?'0'+d.hour%10:'0'+d.hour/10).advance;
+            const auto g=find(large(),':');clear(x,display::clockTop,g.advance,display::clockBottom-display::clockTop);glyph(large(),g,x,display::clockBaseline,colonColor());}
+        if(warning&&bar!=barLevel_){barLevel_=bar;s_.fill(display::homeAlertBarX,display::homeAlertBarY,display::homeAlertBarWidth,display::homeAlertBarHeight,pulsed(alertAccent(d.alert)));}
+        (void)night;
+    }
     void render(const DisplayData& d,bool night,bool fullWarningScreen=true) {
         const bool warning=d.alert.warning&&fullWarningScreen;
         const bool tint=night && !warning;
@@ -70,7 +88,7 @@ public:
                 // stays visible even without a card; the hairline returns when it clears.
                 const bool accentBar=d.alert.warning;
                 s_.fill(display::homeAlertBarX,display::homeAlertBarY,display::homeAlertBarWidth,display::homeAlertBarHeight,
-                        accentBar?alertAccent(d.alert):backgroundColor_);
+                        accentBar?pulsed(alertAccent(d.alert)):backgroundColor_);
                 if(!accentBar)s_.fill(display::homeAlertBarX,display::homeLowerRuleY,display::homeAlertBarWidth,1,display::flatRule);
             }
         }
@@ -94,6 +112,10 @@ private:
     static constexpr Pixel black=display::black,red=display::critical,amber=display::caution;
     Surface& s_; DisplayData previous_; bool initialized_=false,night_=false,warningScreen_=false;
     Pixel backgroundColor_=black;
+    uint8_t colonLevel_=255,barLevel_=255;
+    static Pixel mix(Pixel c,Pixel bg,unsigned a){return static_cast<Pixel>(((((c>>11)&31)*a+((bg>>11)&31)*(255-a)+127)/255<<11)|((((c>>5)&63)*a+((bg>>5)&63)*(255-a)+127)/255<<5)|(((c&31)*a+(bg&31)*(255-a)+127)/255));}
+    Pixel colonColor()const{return mix(display::collegeGold,backgroundColor_,colonLevel_);}
+    Pixel pulsed(Pixel accent)const{return mix(accent,backgroundColor_,barLevel_);}
     Pixel row_[80]; // Largest glyph row is smaller than 80 pixels (160 bytes).
     void clear(int x,int y,int w,int h){s_.fill(x,y,w,h,backgroundColor_);}
     void roundedRect(int x,int y,int w,int h,int radius,Pixel color){
@@ -136,7 +158,7 @@ private:
         const AlertText t=alertText(d.alert);
         clear(0,0,display::width,display::alertHeaderTop);
         clear(0,display::alertRuleY,display::width,display::height-display::alertRuleY);
-        s_.fill(0,0,display::width,display::alertBarHeight,accent);
+        s_.fill(0,0,display::width,display::alertBarHeight,pulsed(accent));
         collegeLogoMark(display::alertMarkX,display::alertMarkY,display::alertMarkSide,display::collegeGold,black);
         s_.fill(display::alertMarginX,display::alertRuleY,display::alertRuleWidth,1,display::alertRule);
         const uint8_t* mask=level==ThreatLevel::Yellow?kAlertYellowMask:level==ThreatLevel::Red?kAlertRedMask:kAlertUnknownMask;
@@ -283,7 +305,7 @@ private:
     }
     void clock(const DisplayData& d,Pixel fg,bool full){
         uint16_t now[5],old[5];clockCodes(d,now);clockCodes(previous_,old);int x=display::clockLeft;
-        for(unsigned i=0;i<5;++i){auto g=find(large(),now[i]);if(full||now[i]!=old[i]){clear(x,display::clockTop,g.advance,display::clockBottom-display::clockTop);glyph(large(),g,x,display::clockBaseline,i==2?display::collegeGold:fg);}x+=g.advance;}
+        for(unsigned i=0;i<5;++i){auto g=find(large(),now[i]);if(full||now[i]!=old[i]){clear(x,display::clockTop,g.advance,display::clockBottom-display::clockTop);glyph(large(),g,x,display::clockBaseline,i==2?colonColor():fg);}x+=g.advance;}
     }
     // Left-aligned text: the line starts at x and is clipped to maxWidth with an ellipsis.
     void leftText(const char* t,Font f,int x,int baseline,Pixel c,int maxWidth){
