@@ -16,10 +16,13 @@ inline Screen preferredFaceScreen(const Settings& s,bool night,uint64_t now){
 }
 inline Screen normalScreen(Screen s){return s==Screen::Weather||s==Screen::Analog||s==Screen::Modular||s==Screen::CollegeLogo||s==Screen::Silence?s:Screen::Clock;}
 struct Presentation { Screen screen; uint8_t brightness; bool nightTint; bool allowAlertOverride; };
+// Which optional cards join the rotation. The alert card is not optional: it appears whenever a warning is active.
+struct CardSet { bool weather=true, college=true; };
+inline CardSet cardsOf(const Settings& s){CardSet c;c.weather=s.weatherCard;c.college=s.collegeCard;return c;}
 // Full-screen cards use equal slots; Home is the default between them.
 class HomeViewScreenSchedule {
 public:
-    Screen update(const View& alert,uint64_t now,bool minuteOfSilence=false){
+    Screen update(const View& alert,uint64_t now,bool minuteOfSilence=false,const CardSet& cards=CardSet()){
         const State observedState=alert.current?alert.state:alert.lastKnown;
         // A warning restored from storage at boot is historical: Home carries its status capsule until the
         // first fresh poll, and that poll confirming the same state only fills in the level.
@@ -43,15 +46,16 @@ public:
         }
         if(!initialized_){initialized_=true;nextSlotAt_=now+homeViewFirstCardAtMs;nextSlot_=0;}
         if(now>=nextSlotAt_){
-            const Screen withAlert[3]={Screen::Weather,Screen::CollegeLogo,Screen::Warning};
-            const Screen withoutAlert[2]={Screen::Weather,Screen::CollegeLogo};
-            const uint8_t count=alert.warning?3:2;
+            Screen rotation[3];
+            const uint8_t count=rotationCards(alert,cards,rotation);
             const uint64_t missed=(now-nextSlotAt_)/homeViewSlotPeriodMs;
-            nextSlot_=uint8_t((nextSlot_%count+missed%count)%count);
             nextSlotAt_+=(missed+1)*homeViewSlotPeriodMs;
-            const Screen target=alert.warning?withAlert[nextSlot_]:withoutAlert[nextSlot_];
-            nextSlot_=uint8_t((nextSlot_+1)%count);
-            activeScreen_=target;activeUntil_=now+homeViewCardDurationMs;
+            if(count){
+                nextSlot_=uint8_t((nextSlot_%count+missed%count)%count);
+                const Screen target=rotation[nextSlot_];
+                nextSlot_=uint8_t((nextSlot_+1)%count);
+                activeScreen_=target;activeUntil_=now+homeViewCardDurationMs;
+            }
         }
         // A scheduled full warning interrupts the observance; the silence card resumes after it.
         if(activeScreen_==Screen::Warning&&now<activeUntil_)return activeScreen_;
@@ -59,6 +63,13 @@ public:
         return now<activeUntil_?activeScreen_:Screen::Clock;
     }
 private:
+    static uint8_t rotationCards(const View& alert,const CardSet& cards,Screen (&out)[3]){
+        uint8_t n=0;
+        if(cards.weather)out[n++]=Screen::Weather;
+        if(cards.college)out[n++]=Screen::CollegeLogo;
+        if(alert.warning)out[n++]=Screen::Warning;
+        return n;
+    }
     uint64_t nextSlotAt_=0,activeUntil_=0;
     State lastState_=State::Unknown;
     ThreatLevel lastLevel_=ThreatLevel::Unknown;

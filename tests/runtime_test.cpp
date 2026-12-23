@@ -124,5 +124,12 @@ int main(){
     tm nine{};nine.tm_year=126;nine.tm_mon=11;nine.tm_mday=20;nine.tm_hour=9;nine.tm_isdst=-1;const time_t nineUtc=mktime(&nine);
     Runtime atNine;atNine.tick(0,false);check(atNine.synchronize(uint64_t(nineUtc))&&atNine.frame(calendar).policy.screen==Screen::Silence,"runtime selects silence at Kyiv local 09:00");
     Runtime preferred;preferred.tick(0,false);faces.rotate=false;check(preferred.configure(faces)&&preferred.frame(calendar).policy.screen==Screen::Analog,"runtime uses fixed selected face without valid time");
+    {// Optional cards and the minute of silence can be turned off; the alert card never can.
+     CardSet noWeather;noWeather.weather=false;CardSet none;none.weather=none.college=false;View clearView{State::Clear,true,false,false};
+     HomeViewScreenSchedule a;check(a.update(clearView,0,false,noWeather)==Screen::Clock&&a.update(clearView,60000,false,noWeather)==Screen::CollegeLogo,"turning the weather card off leaves the college card in the first slot");
+     HomeViewScreenSchedule b;check(b.update(clearView,0,false,none)==Screen::Clock&&b.update(clearView,60000,false,none)==Screen::Clock&&b.update(clearView,260000,false,none)==Screen::Clock,"with every optional card off Home stays on screen");
+     HomeViewScreenSchedule w;check(w.update(activeAlert,0,false,none)==Screen::Warning&&w.update(activeAlert,60000,false,none)==Screen::Clock&&w.update(activeAlert,260000,false,none)==Screen::Warning,"the alert card stays in the rotation when every optional card is off");
+     Runtime quiet;Settings off;off.minuteOfSilence=false;quiet.tick(0,false);check(quiet.configure(off)&&quiet.synchronize(uint64_t(nineUtc))&&quiet.frame(calendar).policy.screen!=Screen::Silence,"minute of silence can be turned off");
+     Settings s;check(cardsOf(s).weather&&cardsOf(s).college&&s.minuteOfSilence,"all cards and the minute of silence are on by default");}
     std::cout<<checks<<" runtime checks passed\n";
 }
