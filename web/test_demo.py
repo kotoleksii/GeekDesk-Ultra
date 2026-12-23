@@ -20,6 +20,8 @@ try:
         try:
             with opener.open(req,timeout=3) as r:return r.status,json.load(r)
         except urllib.error.HTTPError as e:return e.code,json.load(e)
+    page=open('web/index.html',encoding='utf-8').read()
+    check('loading="lazy" src="/assets/' not in page and 'finally{loadSamples()}' in page,'Sample images load only after settings')
     check(request('settings')[0]==401,'Unauthenticated read denied')
     check(request('status')[0]==401,'Unauthenticated status denied')
     check(request('settings',{})[0]==401,'Unauthenticated mutation denied')

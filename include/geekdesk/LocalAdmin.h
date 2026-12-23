@@ -39,9 +39,13 @@ public:
         TlsVersion = 6
     };
     static constexpr uint32_t maximumTransactionMs = 5000;
+    static constexpr uint16_t httpsPort = 443;
+    static constexpr uint32_t minimumFreeHeap = 14880, minimumFreeBlock = 6000;
+    // Browsers open several parallel connections; every queued one holds heap that alert polls need.
+    static constexpr uint8_t pendingConnectionLimit = 1;
     LocalAdmin(Runtime& runtime, SettingsController& settings, LittleFsStateStore& storage, const WifiDiagnostics& wifi,
                const RuntimeDiagnostics& diagnostics)
-        : runtime_(runtime), settings_(settings), storage_(storage), wifi_(wifi), diagnostics_(diagnostics), server_(443), serverSessions_(1) {}
+        : runtime_(runtime), settings_(settings), storage_(storage), wifi_(wifi), diagnostics_(diagnostics), server_(httpsPort), serverSessions_(1) {}
 
     bool begin() {
         startError_ = StartError::None;
@@ -57,7 +61,7 @@ public:
             return false;
         }
         if (serverSessions_.size()) server_.setCache(&serverSessions_);
-        server_.begin();
+        server_.begin(httpsPort, pendingConnectionLimit);
         active_ = true;
         return true;
     }
@@ -67,8 +71,13 @@ public:
 
     void handle() {
         // TLS record buffers come from the shared static arena; see patch_esp8266_core.py.
-        if (!active_ || WiFi.status() != WL_CONNECTED || ESP.getFreeHeap() < 14880 ||
-            ESP.getMaxFreeBlockSize() < 6000 || !server_.hasClient()) return;
+        if (!active_ || WiFi.status() != WL_CONNECTED || !server_.hasClient()) return;
+        if (ESP.getFreeHeap() < minimumFreeHeap || ESP.getMaxFreeBlockSize() < minimumFreeBlock) {
+            // Leaving the connection queued keeps its heap pinned and starves the alert polls.
+            WiFiClient waiting = static_cast<WiFiServer&>(server_).accept();
+            waiting.stop(1);
+            return;
+        }
         const uint32_t transactionStarted=millis();
         transactionDeadline_ = millis() + maximumTransactionMs;
         // Keep certificate and key allocations only for the accepted TLS transaction.
