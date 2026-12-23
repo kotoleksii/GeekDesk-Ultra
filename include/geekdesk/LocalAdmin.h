@@ -66,15 +66,16 @@ public:
     StartError startError() const { return startError_; }
 
     void handle() {
-        if (!active_ || WiFi.status() != WL_CONNECTED || ESP.getFreeHeap() < 24000 ||
-            ESP.getMaxFreeBlockSize() < 12000 || !server_.hasClient()) return;
+        // TLS record buffers come from the shared static arena; see patch_esp8266_core.py.
+        if (!active_ || WiFi.status() != WL_CONNECTED || ESP.getFreeHeap() < 14880 ||
+            ESP.getMaxFreeBlockSize() < 6000 || !server_.hasClient()) return;
         const uint32_t transactionStarted=millis();
         transactionDeadline_ = millis() + maximumTransactionMs;
         // Keep certificate and key allocations only for the accepted TLS transaction.
         if (!loadTlsCredentials()) {
             WiFiClient pending = static_cast<WiFiServer&>(server_).accept();
             pending.stop(1);
-            Serial.printf("LocalAdmin: TLS request rejected reason=%u\n", unsigned(startError_));
+            Serial.printf_P(PSTR("LocalAdmin: TLS request rejected reason=%u\n"), unsigned(startError_));
             return;
         }
         setServerCertificate();
@@ -96,14 +97,14 @@ public:
         const uint32_t requestStarted=millis();
         if (!readRequest(client)) {
             if(!std::strcmp(request_.method,"POST")&&!std::strcmp(request_.path,"/api/settings"))
-                Serial.printf("LocalAdmin POST settings: request rejected after %lu ms\n",static_cast<unsigned long>(millis()-requestStarted));
+                Serial.printf_P(PSTR("LocalAdmin POST settings: request rejected after %lu ms\n"),static_cast<unsigned long>(millis()-requestStarted));
             client.clearRequestTimeout(); client.stop(1); return;
         }
         const bool settingsPost=!std::strcmp(request_.method,"POST")&&!std::strcmp(request_.path,"/api/settings");
         responseStatus_=0;responseBytes_=0;responseWriteComplete_=true;
         const uint32_t dispatchStarted=millis();
         dispatch(client);
-        if(settingsPost)Serial.printf("LocalAdmin POST settings response: status=%u bytes=%lu complete=%u dispatch=%lu ms\n",
+        if(settingsPost)Serial.printf_P(PSTR("LocalAdmin POST settings response: status=%u bytes=%lu complete=%u dispatch=%lu ms\n"),
             unsigned(responseStatus_),static_cast<unsigned long>(responseBytes_),unsigned(responseWriteComplete_),
             static_cast<unsigned long>(millis()-dispatchStarted));
         uint32_t wait = remainingMs();
@@ -114,7 +115,7 @@ public:
         // stop() performs its own bounded flush; a separate flush here doubles ACK wait time.
         const uint32_t closeStarted=millis();
         client.stop(closeBudget);
-        if(settingsPost)Serial.printf("LocalAdmin POST settings close: %lu ms total=%lu ms\n",
+        if(settingsPost)Serial.printf_P(PSTR("LocalAdmin POST settings close: %lu ms total=%lu ms\n"),
             static_cast<unsigned long>(millis()-closeStarted),static_cast<unsigned long>(millis()-transactionStarted));
     }
 
@@ -362,7 +363,7 @@ private:
         return sent == length;
     }
 
-    bool headers(BearSSL::WiFiClientSecure& client, int status, const char* mime, size_t length) {
+    __attribute__((noinline)) bool headers(BearSSL::WiFiClientSecure& client, int status, const char* mime, size_t length) {
         responseStatus_=uint16_t(status);
         char output[localAdminHeaderCapacity];
         SensitiveBytes wipeOutput(output, sizeof(output));
@@ -394,18 +395,48 @@ private:
         }
     }
 
-    template <typename JsonDocumentType>
-    void sendJson(BearSSL::WiFiClientSecure& client, int status, JsonDocumentType& document) {
-        char body[localAdminJsonBodyCapacity]; const size_t required = measureJson(document);
-        SensitiveBytes wipeBody(body, sizeof(body));
-        if (required >= sizeof(body)) { sendText(client, 500, "application/json; charset=utf-8", "{\"error\":\"Внутрішня помилка\"}"); return; }
-        const size_t length = serializeJson(document, body, sizeof(body));
-        if (length != required) { sendText(client, 500, "application/json; charset=utf-8", "{\"error\":\"Внутрішня помилка\"}"); return; }
-        if (headers(client, status, "application/json; charset=utf-8", length))
-            writeAll(client, reinterpret_cast<const uint8_t*>(body), length);
+    // Sends serialized JSON in small pieces so the whole body never sits on the 4096-byte loop stack.
+    class JsonChunks {
+    public:
+        JsonChunks(LocalAdmin& owner, BearSSL::WiFiClientSecure& client) : owner_(owner), client_(client) {}
+        ~JsonChunks() { SensitiveBytes wipe(buffer_, sizeof(buffer_)); }
+        size_t write(uint8_t value) {
+            if (failed_) return 0;
+            buffer_[used_++] = value;
+            if (used_ == sizeof(buffer_)) flush();
+            return failed_ ? 0 : 1;
+        }
+        size_t write(const uint8_t* bytes, size_t length) {
+            size_t written = 0;
+            while (written < length && write(bytes[written])) ++written;
+            return written;
+        }
+        bool flush() {
+            if (!failed_ && used_ && !owner_.writeAll(client_, buffer_, used_)) failed_ = true;
+            used_ = 0;
+            return !failed_;
+        }
+    private:
+        LocalAdmin& owner_;
+        BearSSL::WiFiClientSecure& client_;
+        uint8_t buffer_[192];
+        size_t used_ = 0;
+        bool failed_ = false;
+    };
+
+    __attribute__((noinline)) void sendJsonBody(BearSSL::WiFiClientSecure& client, const JsonDocument& document, size_t length) {
+        JsonChunks output(*this, client);
+        const size_t written = serializeJson(document, output);
+        if (!output.flush() || written != length) responseWriteComplete_ = false;
     }
 
-    void error(BearSSL::WiFiClientSecure& client, int status, const char* message) {
+    void sendJson(BearSSL::WiFiClientSecure& client, int status, const JsonDocument& document) {
+        const size_t length = measureJson(document);
+        if (length >= localAdminJsonBodyCapacity) { sendText(client, 500, "application/json; charset=utf-8", "{\"error\":\"Внутрішня помилка\"}"); return; }
+        if (headers(client, status, "application/json; charset=utf-8", length)) sendJsonBody(client, document, length);
+    }
+
+    __attribute__((noinline)) void error(BearSSL::WiFiClientSecure& client, int status, const char* message) {
         StaticJsonDocument<160> document;
         document["error"] = message;
         sendJson(client, status, document);
@@ -427,7 +458,7 @@ private:
         file.close();
     }
 
-    void sendSettings(BearSSL::WiFiClientSecure& client, int status) {
+    __attribute__((noinline)) void sendSettings(BearSSL::WiFiClientSecure& client, int status) {
         StaticJsonDocument<512> document;
         SensitiveBytes wipeDocument(reinterpret_cast<char*>(&document), sizeof(document));
         JsonObject value = document.createNestedObject("settings");
@@ -452,12 +483,12 @@ private:
         }
     }
 
-    void sendStatus(BearSSL::WiFiClientSecure& client) {
+    __attribute__((noinline)) void sendStatus(BearSSL::WiFiClientSecure& client) {
         StaticJsonDocument<localAdminStatusDocumentCapacity> document;
         const ClockReading time = runtime_.time();
         const View alert = runtime_.alertView();
         document["device"] = "GeekMagic SmallTV Ultra";
-        document["firmware"] = "Кандидат Stage 8C.35";
+        document["firmware"] = "Кандидат Stage 8C.37";
         const bool online = WiFi.status() == WL_CONNECTED;
         document["wifi"] = online;
         document["wifiDisconnectsObserved"] = wifi_.disconnects();
@@ -579,32 +610,46 @@ private:
             return error(client, 404, "Не знайдено");
         }
         if (std::strcmp(request_.method, "POST")) return error(client, 405, "Метод не підтримується");
-        if (!sameOrigin() || std::strcmp(request_.contentType, "application/json")) return error(client, 403, "Недозволене джерело запиту");
-
-        StaticJsonDocument<1024> document;
-        SensitiveBytes wipeDocument(reinterpret_cast<char*>(&document), sizeof(document));
-        if (!parseJson(document)) return error(client, 400, "Некоректний запит");
-        if (!csrf()) return error(client, 403, "Недійсний маркер запиту");
-        if (std::strcmp(request_.path, "/api/settings")) return error(client, 404, "Не знайдено");
-        return saveSettings(client, document);
+        return handlePost(client);
     }
 
-    void saveSettings(BearSSL::WiFiClientSecure& client, JsonDocument& document) {
+    // A separate frame keeps the 1 KB request document off the stack while serving GET.
+    __attribute__((noinline)) void handlePost(BearSSL::WiFiClientSecure& client) {
+        if (!sameOrigin() || std::strcmp(request_.contentType, "application/json")) return error(client, 403, "Недозволене джерело запиту");
+
+        // applyPost() releases its 1 KB document before the response needs the stack.
+        const PostResult result = applyPost();
+        if (result.status != 200) return error(client, result.status, result.message);
+        sendSettings(client, 200);
+    }
+
+    struct PostResult { int status; const char* message; };
+
+    __attribute__((noinline)) PostResult applyPost() {
+        StaticJsonDocument<1024> document;
+        SensitiveBytes wipeDocument(reinterpret_cast<char*>(&document), sizeof(document));
+        if (!parseJson(document)) return {400, "Некоректний запит"};
+        if (!csrf()) return {403, "Недійсний маркер запиту"};
+        if (std::strcmp(request_.path, "/api/settings")) return {404, "Не знайдено"};
+        return saveSettings(document);
+    }
+
+    PostResult saveSettings(JsonDocument& document) {
         JsonVariantConst revision = document["revision"];
         if (!revision.is<uint32_t>() || revision.as<uint32_t>() != settings_.revision())
-            return error(client, 409, "Налаштування змінилися. Оновіть сторінку.");
+            return {409, "Налаштування змінилися. Оновіть сторінку."};
         JsonObjectConst object = document["settings"].as<JsonObjectConst>();
         Settings candidate = settings_.current();
-        if (!parseSettings(object, candidate)) return error(client, 400, "Перевірте параметри та територію.");
+        if (!parseSettings(object, candidate)) return {400, "Перевірте параметри та територію."};
         ChangeSet changes;
         const SaveResult result = settings_.save(candidate, settings_.revision(), storage_, changes);
-        if (result == SaveResult::Conflict) return error(client, 409, "Налаштування змінилися. Оновіть сторінку.");
-        if (result == SaveResult::Invalid) return error(client, 400, "Перевірте параметри та територію.");
-        if (result == SaveResult::StorageError) return error(client, 500, "Не вдалося зберегти налаштування.");
-        if (result == SaveResult::Unchanged) return sendSettings(client, 200);
+        if (result == SaveResult::Conflict) return {409, "Налаштування змінилися. Оновіть сторінку."};
+        if (result == SaveResult::Invalid) return {400, "Перевірте параметри та територію."};
+        if (result == SaveResult::StorageError) return {500, "Не вдалося зберегти налаштування."};
+        if (result == SaveResult::Unchanged) return {200, nullptr};
         if (result == SaveResult::Saved && !runtime_.configure(settings_.current()))
-            return error(client, 503, "Пристрій обробляє попередній запит.");
-        sendSettings(client, 200);
+            return {503, "Пристрій обробляє попередній запит."};
+        return {200, nullptr};
     }
 
     Runtime& runtime_;

@@ -1,5 +1,9 @@
 # Roadmap — стабілізація GeekDesk Ultra
 
+**Stage 8C.37 — перевірити запас стека на платі.** Після окремого дозволу встановити C37 і переконатися, що Soft WDT не повторюється, а `stackFreeMin` помітно більший за 48 Б. Поетапний мережевий запит потрібен лише тоді, коли паузи близько 2 с виявляться завеликими. [Звіт](../stages/STAGE-8C.37-REPORT.md).
+
+**Stage 8C.36 — виконано на платі.** Alerts.in.ua 42/42, `drawGapMaxMs` 1961 мс, один Soft WDT. [Звіт](../stages/STAGE-8C.36-REPORT.md).
+
 **Stage 8C.35 — перевірка TLS-дедлайну та стартової пам’яті LocalAdmin.** На C34 Alerts запит ішов **10 500 ms**, Open-Meteo відхилив heap preflight при largest block **12 568 Б**, draw gap сягнув **10 536 ms**, watchdog не спостерігався в 300-секундному знімку. C35 закриває TLS сокет при абсолютному дедлайні та не створює parsed server cert/key на startup. Публічний gate залишається 0; C35 потребує нового device soak, щоб встановити чи виправлено цикли Alerts/weather. [Звіт](../stages/STAGE-8C.35-REPORT.md).
 
 **Stage 8C.34 — виправлення TLS дедлайну та heap LocalAdmin.** Два пасивні capture C33 не показали повторного Soft WDT, але Alerts перший раз витратив 10,4 с без тіла; після запиту `maxBlock` був 11 960 Б, тому Alerts/weather preflight відмовляв. C34 звільняє сертифікат і ключ LocalAdmin поза активною HTTPS сесією та обмежує TLS connected/read шлях загальним дедлайном. Native й UBSan: **594 перевірки кожен**; LocalAdmin lifecycle: **8/8**; gate=0 ESP8266 target build **637 344 Б**, SHA-256 `1c382be01fafb37e3527497076d8854705b22d79f1b5d38170e472d7ec9e6451`. C34 було встановлено firmware-only, але п’ятихвилинний запуск не прийняв Alerts/weather і мав draw gap до 10,5 с. Production заблокований, доки стабільний кандидат не доведе нормальні Alerts/Open-Meteo цикли, відсутність watchdog, успішний LocalAdmin save та прийнятний дисплейний ритм; TFT CS і незалежне відновлення також не перевірені. [Звіт](../stages/STAGE-8C.34-REPORT.md).
