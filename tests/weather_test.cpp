@@ -145,6 +145,18 @@ int main(int argc,char** argv){const char* dir=argc>1&&argv[1][0]?argv[1]:nullpt
      const int clockLeft=120-digitsWidth/2,clockTop=81+top;
      check(display::faceMarkX+display::faceMarkSide<=clockLeft||display::faceMarkY+display::faceMarkSide<=clockTop,"Modular college mark does not overlap the clock digits");
      check(display::faceMarkX>=8&&display::faceMarkY>=8&&display::faceMarkSide>=20,"Modular college mark stays inside its card and legible");}
+    {// Boot splash: the college card plus a thin progress line that only repaints its own strip.
+     HostSurface target;ScreenRenderer boot(target);
+     auto gold=[&](){unsigned n=0;for(int y=display::bootLineY;y<display::bootLineY+display::bootLineHeight;++y)for(int x=0;x<240;++x)n+=target.pixels[y*240+x]==display::collegeGold;return n;};
+     auto track=[&](){unsigned n=0;for(int x=display::bootLineX;x<display::bootLineX+display::bootLineWidth;++x)n+=target.pixels[display::bootLineY*240+x]==display::bootLineTrack;return n;};
+     boot.render(face,sampleFace,"Запоріжжя",Screen::Boot,false,localHour,false,0);
+     check(target.pixels[0]==display::collegeNavy&&track()==unsigned(display::bootLineWidth)&&gold()==0,"boot splash shows the college card with an empty track");
+     target.writes=0;boot.render(face,sampleFace,"Запоріжжя",Screen::Boot,false,localHour,false,60);
+     check(gold()==60u*display::bootLineHeight&&track()==60u&&target.writes<=unsigned(display::bootLineWidth+60)*display::bootLineHeight,"boot progress fills the line and repaints only its strip");
+     target.writes=0;boot.render(face,sampleFace,"Запоріжжя",Screen::Boot,false,localHour,false,60);check(target.writes==0,"an unchanged boot frame writes nothing");
+     boot.render(face,sampleFace,"Запоріжжя",Screen::Boot,false,localHour,false,200);check(gold()==unsigned(display::bootLineWidth)*display::bootLineHeight,"boot progress is clamped to the track");
+     auto warning=face;warning.alert={State::Active,true,true,true,State::Active,ThreatLevel::Red};boot.render(warning,sampleFace,"Запоріжжя",Screen::Boot,false,localHour,false,60);
+     check(target.pixels[100*240]==display::black,"an alert replaces the boot splash on the same frame");}
     for(auto kind:{Screen::Analog,Screen::Modular})for(bool tint:{false,true}){
         HostSurface target;ScreenRenderer faces(target);faces.render(face,sampleFace,"Запоріжжя",kind,tint,localHour);unsigned faceMark=0;const Pixel markColor=tint?display::collegeNightGold:display::collegeGold;for(int y=0;y<40;++y)for(int x=0;x<40;++x)faceMark+=target.pixels[y*240+x]==markColor;check(faceMark>=20,"additional clock face carries the college mark");
         target.save(dir,kind==Screen::Analog?(tint?"analog-night.ppm":"analog-day.ppm"):(tint?"modular-night.ppm":"modular-day.ppm"));

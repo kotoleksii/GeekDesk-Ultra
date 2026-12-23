@@ -41,10 +41,22 @@ public:
         r_.backgroundContext_=nullptr;
         lastWarning_=data.alert.warning;lastCurrent_=data.alert.current;lastState_=data.alert.state;
         lastKnown_=data.alert.lastKnown;lastPreviouslyActive_=data.alert.previouslyActive;lastLevel_=data.alert.level;
-        valid_=true;
+        shownFill_=-1;valid_=true;
+    }
+
+    // Start-up progress: the track and its gold part. Only this strip is repainted.
+    void progress(uint8_t filled,bool night){
+        if(!valid_)return;
+        const Pixel mark=night?display::collegeNightGold:display::collegeGold;
+        const int fill=filled>display::bootLineWidth?display::bootLineWidth:filled;
+        if(fill==shownFill_&&drawnNight_==night)return;
+        r_.s_.fill(display::bootLineX,display::bootLineY,display::bootLineWidth,display::bootLineHeight,display::bootLineTrack);
+        if(fill>0)r_.s_.fill(display::bootLineX,display::bootLineY,fill,display::bootLineHeight,mark);
+        shownFill_=fill;drawnNight_=night;
     }
 
 private:
+    int shownFill_=-1;bool drawnNight_=false;
     DisplayRenderer& r_;
     bool valid_=false,night_=false,lastWarning_=false,lastCurrent_=false,lastPreviouslyActive_=false;
     State lastState_=State::Unknown,lastKnown_=State::Unknown;
