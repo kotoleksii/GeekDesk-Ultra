@@ -92,6 +92,10 @@ required = {".data", ".noinit", ".text", ".text1", ".irom0.text", ".rodata", ".b
 if not required.issubset(sections):
     sys.exit("BLOCKED: could not read all ESP8266 memory sections from ELF.")
 
+objdump = size_tool.with_name(size_tool.name.replace("elf-size", "elf-objdump"))
+if subprocess.run([sys.executable, str(ROOT / "tools/check_stack.py"), str(objdump), str(ELF)]).returncode:
+    sys.exit("FAIL: loop stack budget check did not pass.")
+
 iram = sections[".text"] + sections[".text1"]
 dram = sections[".data"] + sections[".rodata"] + sections[".bss"]
 dram_with_noinit = dram + sections[".noinit"]
@@ -102,7 +106,7 @@ if flash > APP_CAPACITY or iram > IRAM_CAPACITY or dram_with_noinit > DRAM_CAPAC
 sha256 = hashlib.sha256(raw).hexdigest()
 filesystem_sha256 = hashlib.sha256(FILESYSTEM.read_bytes()).hexdigest()
 private_recovery = "#define GD_RECOVERY_PRIVATE 1" in (ROOT / "include/geekdesk/RecoveryLocal.h").read_text()
-stage = "8C.35-PRIVATE-RECOVERY" if private_recovery else "8C.35-PUBLIC-HARDWARE-GATED"
+stage = "8C.37-PRIVATE-RECOVERY" if private_recovery else "8C.37-PUBLIC-HARDWARE-GATED"
 artifact_dir = ROOT / f"artifacts/Stage-{stage}-CANDIDATE-NOT-APPROVED"
 artifact_dir.mkdir(parents=True, exist_ok=True)
 artifact = artifact_dir / "firmware.bin"
