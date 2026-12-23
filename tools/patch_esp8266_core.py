@@ -12,7 +12,8 @@ source = wifi / "WiFiClientSecureBearSSL.cpp"
 server_header = wifi / "WiFiServerSecureBearSSL.h"
 server_source = wifi / "WiFiServerSecureBearSSL.cpp"
 http_client_source = core / "packages/framework-arduinoespressif8266/libraries/ESP8266HTTPClient/src/ESP8266HTTPClient.cpp"
-for path in (header, source, server_header, server_source, http_client_source):
+postmortem_source = core / "packages/framework-arduinoespressif8266/cores/esp8266/core_esp8266_postmortem.cpp"
+for path in (header, source, server_header, server_source, http_client_source, postmortem_source):
     if not path.is_file():
         sys.exit(f"BLOCKED: ESP8266 Arduino Core source not found: {path}")
 
@@ -73,6 +74,29 @@ if ctx_request_fields not in h[ctx_start:ctx_end]:
     if anchor not in h[ctx_start:ctx_end]:
         sys.exit("BLOCKED: unsupported ESP8266 secure request deadline fields")
     h = h.replace(anchor, anchor + "\n" + ctx_request_fields, 1)
+
+# Report where a connection attempt spent its time without exposing session data.
+stats_type = """// GeekDesk connection timings; no keys, session IDs or host data.
+struct HandshakeStats {
+    uint32_t dnsMs = 0;
+    uint32_t tcpMs = 0;
+    uint32_t tlsMs = 0;
+    uint32_t maxStepMs = 0; // longest single BearSSL receive step, which cannot be interrupted
+    bool resumed = false;
+};
+
+"""
+if "struct HandshakeStats {" not in h:
+    h = h.replace("class WiFiClientSecureCtx : public WiFiClient {", stats_type + "class WiFiClientSecureCtx : public WiFiClient {", 1)
+ctx_start = h.find("class WiFiClientSecureCtx : public WiFiClient")
+ctx_end = h.find("}; // class WiFiClientSecureCtx", ctx_start)
+ctx_stats_api = "    const HandshakeStats& handshakeStats() const { return _handshakeStats; }"
+if ctx_stats_api not in h[ctx_start:ctx_end]:
+    h = h.replace(ctx_request_timeout, ctx_request_timeout + "\n" + ctx_stats_api, 1)
+ctx_end = h.find("}; // class WiFiClientSecureCtx", ctx_start)
+ctx_stats_fields = "    HandshakeStats _handshakeStats;\n    void _dropFailedHandshake();"
+if ctx_stats_fields not in h[ctx_start:ctx_end]:
+    h = h.replace(ctx_request_fields, ctx_request_fields + "\n" + ctx_stats_fields, 1)
 
 # Pass the configured server handshake budget into the accepted TLS client before
 # its constructor performs the handshake.
@@ -140,6 +164,9 @@ if wrapper_request_timeout not in wrapper_block:
     if wrapper_timeout_anchor not in wrapper_block:
         sys.exit("BLOCKED: unsupported ESP8266 secure request wrapper API")
     wrapper_block = wrapper_block.replace(wrapper_timeout_anchor, wrapper_timeout_anchor + "\n" + wrapper_request_timeout, 1)
+wrapper_stats_api = "    const HandshakeStats& handshakeStats() const { return _ctx->handshakeStats(); }"
+if wrapper_stats_api not in wrapper_block:
+    wrapper_block = wrapper_block.replace(wrapper_request_timeout, wrapper_request_timeout + "\n" + wrapper_stats_api, 1)
 h = h[:secure_wrapper_start] + wrapper_block + h[secure_wrapper_end:]
 write_text_if_changed(header, h)
 
@@ -224,6 +251,19 @@ if "void WiFiClientSecureCtx::setRequestTimeout(uint32_t timeout)" not in s:
         sys.exit("BLOCKED: unsupported ESP8266 request timeout implementation point")
     s = s.replace(anchor, anchor + "\n" + request_timeout_implementation, 1)
 
+drop_implementation = """void WiFiClientSecureCtx::_dropFailedHandshake() {
+  // HTTPClient probes available() after a failed connect; buffered records would
+  // otherwise resume this handshake and block again. Reset TCP without a TLS flush.
+  // The engine is kept until stop() so getLastSSLError() still reports the cause.
+  if (!_client) return;
+  _client->discard_received();
+  _client->abort();
+}
+"""
+if "void WiFiClientSecureCtx::_dropFailedHandshake()" not in s:
+    anchor = "namespace BearSSL {\n"
+    s = s.replace(anchor, anchor + "\n" + drop_implementation, 1)
+
 s = replace_block(
     s,
     "void WiFiClientSecureCtx::_clear() {",
@@ -268,6 +308,7 @@ s = replace_block(
     "\nint WiFiClientSecureCtx::connect(const char* name, uint16_t port) {",
     """int WiFiClientSecureCtx::connect(IPAddress ip, uint16_t port) {
   const uint32_t started = millis();
+  _handshakeStats = HandshakeStats();
   const uint32_t streamTimeout = _timeout;
   uint32_t budget = _secureTimeout ? _secureTimeout : 1;
   if (_requestDeadlineActive) {
@@ -278,7 +319,9 @@ s = replace_block(
   _secureDeadline = started + budget;
   _secureDeadlineActive = true;
   _timeout = budget;
-  if (!WiFiClient::connect(ip, port)) {
+  const int tcpConnected = WiFiClient::connect(ip, port);
+  _handshakeStats.tcpMs = millis() - started;
+  if (!tcpConnected) {
     _secureDeadlineActive = false;
     _timeout = streamTimeout;
     return 0;
@@ -294,13 +337,15 @@ s = replace_block(
   _timeout = budget - elapsed;
   if (_client) _client->setTimeout(_timeout);
   const int result = _connectSSL(nullptr);
+  _handshakeStats.tlsMs = millis() - started - elapsed;
+  if (!result) _dropFailedHandshake();
   _secureDeadlineActive = false;
   _timeout = streamTimeout;
   if (_client) _client->setTimeout(streamTimeout);
   return result;
 }
 """,
-    "if (_requestDeadlineActive) {",
+    "if (!result) _dropFailedHandshake();",
     "IP address TLS connect",
 )
 s = replace_block(
@@ -309,6 +354,7 @@ s = replace_block(
     "\nint WiFiClientSecureCtx::connect(const String& host, uint16_t port) {",
     """int WiFiClientSecureCtx::connect(const char* name, uint16_t port) {
   const uint32_t started = millis();
+  _handshakeStats = HandshakeStats();
   const uint32_t streamTimeout = _timeout;
   uint32_t budget = _secureTimeout ? _secureTimeout : 1;
   if (_requestDeadlineActive) {
@@ -319,7 +365,9 @@ s = replace_block(
   _secureDeadline = started + budget;
   _secureDeadlineActive = true;
   IPAddress remote_addr;
-  if (!WiFi.hostByName(name, remote_addr, budget)) {
+  const int resolved = WiFi.hostByName(name, remote_addr, budget);
+  _handshakeStats.dnsMs = millis() - started;
+  if (!resolved) {
     _secureDeadlineActive = false;
     _timeout = streamTimeout;
     DEBUG_BSSL("connect: Name lookup failure\\n");
@@ -332,7 +380,11 @@ s = replace_block(
     return 0;
   }
   _timeout = budget - elapsed;
-  if (!WiFiClient::connect(remote_addr, port)) {
+  const uint32_t tcpStarted = millis();
+  const int tcpConnected = WiFiClient::connect(remote_addr, port);
+  const uint32_t tcpDone = millis();
+  _handshakeStats.tcpMs = tcpDone - tcpStarted;
+  if (!tcpConnected) {
     _secureDeadlineActive = false;
     _timeout = streamTimeout;
     DEBUG_BSSL("connect: Unable to connect TCP socket\\n");
@@ -349,13 +401,15 @@ s = replace_block(
   _timeout = budget - elapsed;
   if (_client) _client->setTimeout(_timeout);
   const int result = _connectSSL(name);
+  _handshakeStats.tlsMs = millis() - tcpDone;
+  if (!result) _dropFailedHandshake();
   _secureDeadlineActive = false;
   _timeout = streamTimeout;
   if (_client) _client->setTimeout(streamTimeout);
   return result;
 }
 """,
-    "if (_requestDeadlineActive) {",
+    "if (!result) _dropFailedHandshake();",
     "hostname TLS connect",
 )
 run_start = s.find("int WiFiClientSecureCtx::_run_until(unsigned target, bool blocking) {")
@@ -468,6 +522,15 @@ elif deadline_socket_timeout not in run:
     if request_deadline_check not in run:
         sys.exit("BLOCKED: unsupported ESP8266 TLS socket timeout insertion")
     run = run.replace(request_deadline_check, request_deadline_check + "\n" + deadline_socket_timeout, 1)
+old_step = "          br_ssl_engine_recvrec_ack(_eng, rlen);"
+new_step = """          const uint32_t stepStarted = millis();
+          br_ssl_engine_recvrec_ack(_eng, rlen);
+          const uint32_t stepMs = millis() - stepStarted;
+          if (stepMs > _handshakeStats.maxStepMs) _handshakeStats.maxStepMs = stepMs;"""
+if new_step not in run:
+    if old_step not in run:
+        sys.exit("BLOCKED: unsupported ESP8266 TLS receive step")
+    run = run.replace(old_step, new_step, 1)
 s = s[:run_start] + run + s[run_end:]
 s = replace_block(
     s,
@@ -509,6 +572,57 @@ if old_connect_reset in s:
     s = s.replace(old_connect_reset, new_connect_reset, 1)
 elif new_connect_reset not in s:
     sys.exit("BLOCKED: unsupported ESP8266 client TLS reset")
+
+# A resumed TLS 1.2 session echoes the offered session ID.
+old_wait = "  auto ret = _wait_for_handshake();"
+new_wait = """  auto ret = _wait_for_handshake();
+  if (ret && _session) {
+    const br_ssl_session_parameters *offered = _session->getSession();
+    _handshakeStats.resumed = offered->session_id_len && offered->session_id_len == _eng->session.session_id_len &&
+        !memcmp(offered->session_id, _eng->session.session_id, offered->session_id_len);
+  }"""
+if new_wait not in s:
+    if s.count(old_wait) < 1:
+        sys.exit("BLOCKED: unsupported ESP8266 client handshake result")
+    client_at = s.find("bool WiFiClientSecureCtx::_connectSSL(const char* hostName) {")
+    wait_at = s.find(old_wait, client_at)
+    if client_at < 0 or wait_at < 0:
+        sys.exit("BLOCKED: unsupported ESP8266 client handshake result")
+    s = s[:wait_at] + new_wait + s[wait_at + len(old_wait):]
+
+# Upstream clients and LocalAdmin never run TLS at the same time. One static arena
+# for their record buffers keeps heap fragmentation from refusing a connection.
+s = replace_block(
+    s,
+    "std::shared_ptr<unsigned char> WiFiClientSecureCtx::_alloc_iobuf(size_t sz)",
+    "\nbool WiFiClientSecureCtx::_connectSSL(const char* hostName) {",
+    """std::shared_ptr<unsigned char> WiFiClientSecureCtx::_alloc_iobuf(size_t sz)
+{ // GeekDesk shared TLS record arena; falls back to heap if it is already in use
+  constexpr size_t arenaSize = 9120; // 8192 + 325 receive and 512 + 85 transmit, 4-byte aligned
+  alignas(4) static unsigned char arena[arenaSize];
+  static size_t arenaUsed = 0;
+  static unsigned arenaUsers = 0;
+  const size_t aligned = (sz + 3) & ~size_t(3);
+  if (aligned <= arenaSize - arenaUsed) {
+    unsigned char *block = arena + arenaUsed;
+    arenaUsed += aligned;
+    ++arenaUsers;
+    return std::shared_ptr<unsigned char>(block, [sz](unsigned char *p) {
+      // Record buffers hold decrypted headers and tokens.
+      volatile unsigned char *bytes = p;
+      for (size_t i = 0; i < sz; ++i) bytes[i] = 0;
+      if (!--arenaUsers) arenaUsed = 0;
+    });
+  }
+  return std::shared_ptr<unsigned char>(new (std::nothrow) unsigned char[sz], std::default_delete<unsigned char[]>());
+}
+
+// Called by connect() to do the actual SSL setup and handshake.
+// Returns if the SSL handshake succeeded.
+""",
+    "GeekDesk shared TLS record arena",
+    "TLS record buffer allocation",
+)
 
 # Preserve stream timeouts during accepted server TLS setup as well.
 for signature, end_signature, label in (
@@ -670,4 +784,22 @@ elif new_send not in http:
     sys.exit("BLOCKED: unsupported ESP8266 HTTPClient request-header send path")
 write_text_if_changed(http_client_source, http)
 
-print("Applied bounded DNS/TCP/TLS deadlines and wiped HTTP authorization header copies in ESP8266 Arduino Core 3.1.2.")
+# A raw stack dump can hold tokens, passwords or response data. Keep only words in
+# the code address range, which is all the exception decoder needs.
+postmortem = postmortem_source.read_text()
+old_dump = "            pos, values[0], values[1], values[2], values[3], (looksLikeStackFrame)?'<':' ');"
+new_dump = "            pos, codeWord(values[0]), codeWord(values[1]), codeWord(values[2]), codeWord(values[3]), (looksLikeStackFrame)?'<':' ');"
+code_word = """// GeekDesk: print only code addresses so a crash log cannot expose secrets.
+static uint32_t codeWord(uint32_t value) {
+    return (value >= 0x40000000 && value < 0x40300000) ? value : 0;
+}
+
+"""
+dump_start = "static void print_stack(uint32_t start, uint32_t end) {"
+if old_dump in postmortem and dump_start in postmortem:
+    postmortem = postmortem.replace(dump_start, code_word + dump_start, 1).replace(old_dump, new_dump, 1)
+elif new_dump not in postmortem or code_word not in postmortem:
+    sys.exit("BLOCKED: unsupported ESP8266 crash dump code")
+write_text_if_changed(postmortem_source, postmortem)
+
+print("Applied bounded DNS/TCP/TLS deadlines, wiped HTTP authorization header copies and redacted crash dumps in ESP8266 Arduino Core 3.1.2.")
