@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Повідомити про вразливість
+    url: https://github.com/kotoleksii/GeekDesk-Ultra/blob/main/.github/SECURITY.md
+    about: Прочитайте, як повідомити приватно

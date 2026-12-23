@@ -12,7 +12,7 @@
 
 ## Build
 
-- `PIO=/Users/kotoleksii/.geekdesk-env/bin/pio ./build-candidate.sh` — PASS. BearSSL patch idempotence, ESP8266 compile, size, buildfs та 10-файловий LittleFS readback пройшли.
+- `PIO=~/.geekdesk-env/bin/pio ./build-candidate.sh` — PASS. BearSSL patch idempotence, ESP8266 compile, size, buildfs та 10-файловий LittleFS readback пройшли.
 - Firmware: 627,568 Б; SHA-256 `f272c9e4af9f0001e2b0cdd4fd7f06a121e8a0467568eb4d51fbfad230bcaf6a`.
 - App slot: 623,411/1,044,464 Б; IRAM 28,915/32,768 Б; static DRAM 44,976 Б + 56 Б `.noinit`.
 - LittleFS: 1,024,000 Б; SHA-256 `6915adf8560afaf86f9f4970ab925b603399090192ebbedba3eac26dc065e6fa`; allowlist readback 10/10.

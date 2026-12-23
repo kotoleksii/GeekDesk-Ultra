@@ -31,3 +31,25 @@ write-attempted.json
 activation-attempted.json
 prepared.json
 provenance.json
+
+# Public repository: secrets, device dumps, serial logs and built images stay local
+.env
+.env.*
+local.json
+certs.idx
+*.pem
+*.key
+*.p12
+*.pfx
+*.log
+*.bin
+*.elf
+*.map
+*.ppm
+.geekdesk-*/
+*-PRIVATE-*/
+GeekDesk-Ultra-Stage*.zip
+GeekDesk-Ultra-Stage*.zip.sha256
+/SOURCE-SHA256SUMS-*.txt
+.vscode/
+.idea/

@@ -1,0 +1,45 @@
+name: Помилка
+description: Щось працює не так, як описано
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**Не додавайте** токени, паролі, назву Wi-Fi, IP-адреси та повні журнали плати."
+  - type: textarea
+    id: what
+    attributes:
+      label: Що сталося
+      description: Що ви побачили й чого очікували.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Як повторити
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Де це сталося
+      options:
+        - Екран тривоги або статус тривоги
+        - Годинник чи інші екрани
+        - Погода
+        - Сторінка налаштувань
+        - Збірка або перевірки
+        - Документація
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Коміт або етап
+      placeholder: "наприклад, 8C.46"
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Приватність
+      options:
+        - label: У тексті й на знімках немає приватних даних
+          required: true
