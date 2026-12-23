@@ -21,8 +21,14 @@ class HomeViewScreenSchedule {
 public:
     Screen update(const View& alert,uint64_t now,bool minuteOfSilence=false){
         const State observedState=alert.current?alert.state:alert.lastKnown;
+        // A warning restored from storage at boot is historical: Home carries its status capsule until the
+        // first fresh poll, and that poll confirming the same state only fills in the level.
+        if(alert.warning&&!warningSeen_&&!alert.current&&!initialized_){
+            warningSeen_=true;lastState_=observedState;lastLevel_=alert.level;
+        }
+        const bool levelChanged=alert.level!=lastLevel_&&lastLevel_!=ThreatLevel::Unknown;
         const bool changed=alert.warning&&(!warningSeen_||
-            (alert.current&&(observedState!=lastState_||alert.level!=lastLevel_)));
+            (alert.current&&(observedState!=lastState_||levelChanged)));
         if(changed){
             warningSeen_=true;lastState_=observedState;lastLevel_=alert.level;
             initialized_=true;nextSlotAt_=now+homeViewSlotPeriodMs;nextSlot_=0;

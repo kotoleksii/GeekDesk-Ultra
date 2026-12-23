@@ -92,6 +92,25 @@ int main(){
     check(cards.update(activeAlert,410000)==Screen::Clock&&cards.update(activeAlert,600000)==Screen::Warning,"HomeView repeats the full-screen warning in the third equal slot");
     View clearAlert{State::Clear,true,false,false,State::Clear,ThreatLevel::Unknown};
     check(cards.update(clearAlert,600001)==Screen::Clock&&cards.update(clearAlert,800000)==Screen::Weather&&cards.update(clearAlert,1000000)==Screen::CollegeLogo,"cleared-warning cycle alternates weather and the logo");
+    {
+        // Boot with a warning restored from storage: Home first, no duplicate full-screen card.
+        HomeViewScreenSchedule boot;
+        View restored{State::Unknown,false,true,true,State::Active,ThreatLevel::Unknown};
+        check(boot.update(restored,0)==Screen::Clock&&boot.update(restored,5000)==Screen::Clock,"restored warning starts on Home, not full screen");
+        check(boot.update(activeAlert,9000)==Screen::Clock&&boot.update(activeAlert,30000)==Screen::Clock,"first fresh poll confirming the restored warning does not interrupt Home");
+        check(boot.update(activeAlert,60000)==Screen::Weather&&boot.update(activeAlert,260000)==Screen::CollegeLogo&&boot.update(activeAlert,460000)==Screen::Warning,"restored warning keeps the normal equal-slot rotation");
+        HomeViewScreenSchedule changedLevel;
+        View yellow{State::Active,true,true,true,State::Active,ThreatLevel::Yellow};
+        changedLevel.update(restored,0);changedLevel.update(yellow,1000);
+        check(changedLevel.update(activeAlert,2000)==Screen::Warning,"a known level that changes still interrupts");
+        HomeViewScreenSchedule differentState;
+        differentState.update(restored,0);
+        View preliminary{State::Preliminary,true,true,false,State::Preliminary,ThreatLevel::Yellow};
+        check(differentState.update(preliminary,1000)==Screen::Warning,"a different confirmed state after boot interrupts");
+        HomeViewScreenSchedule cleared;cleared.update(restored,0);
+        check(cleared.update(clearAlert,1000)==Screen::Clock,"fresh clear after a restored warning returns to plain Home");
+        check(cleared.update(activeAlert,2000)==Screen::Warning,"a new warning after that clear is shown full screen");
+    }
     HomeViewScreenSchedule calm;
     check(calm.update(clearAlert,0)==Screen::Clock&&calm.update(clearAlert,59999)==Screen::Clock,"Home remains the default before the first card");
     check(calm.update(clearAlert,60000)==Screen::Weather&&calm.update(clearAlert,69999)==Screen::Weather&&calm.update(clearAlert,70000)==Screen::Clock,"weather card has a ten-second window");
