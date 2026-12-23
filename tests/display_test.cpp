@@ -5,6 +5,8 @@
 #include <fstream>
 #include <iostream>
 #include <cstdlib>
+#include <cstring>
+#include <string>
 using namespace geekdesk;
 static unsigned checks=0;
 void check(bool ok,const char* what){if(!ok){std::cerr<<"FAIL: "<<what<<'\n';std::exit(1);}++checks;std::cout<<"PASS: "<<what<<'\n';}
@@ -18,10 +20,42 @@ struct HostSurface:Surface{
     void save(const char* dir,const char* file){if(!dir)return;std::ofstream out(std::string(dir)+"/"+file,std::ios::binary);out<<"P6\n240 240\n255\n";for(auto c:pixels){out.put(char(((c>>11)&31)*255/31));out.put(char(((c>>5)&63)*255/63));out.put(char((c&31)*255/31));}}
 };
 void parity(HostSurface& actual,const DisplayData& data,bool night,const char* label){HostSurface ref;DisplayRenderer renderer(ref);renderer.render(data,night);check(actual.pixels==ref.pixels,label);}
+namespace geekdesk {
+struct RendererTestAccess {
+    static bool hasSmallGlyph(uint16_t cp){return DisplayRenderer::find(DisplayRenderer::small(),cp).code==cp;}
+    static uint16_t next(const char*& p,const char* end){return DisplayRenderer::next(p,end);}
+    static int advance(const char* text){return DisplayRenderer::textAdvance(text,DisplayRenderer::small());}
+    static void homeLines(const View& v,const char*& a,const char*& b){DisplayRenderer::homeAlertLines(v,a,b);}
+    static const char* label(const View& v){return DisplayRenderer::alertLabel(v);}
+    // Lowest and highest rows, relative to the baseline, that any glyph of the text covers.
+    static void rows(const char* text,int& top,int& bottom){
+        const char* end=text+std::strlen(text);top=0;bottom=0;
+        while(text<end){const auto g=DisplayRenderer::find(DisplayRenderer::small(),next(text,end));if(!g.h)continue;top=std::min(top,int(g.y));bottom=std::max(bottom,int(g.y)+int(g.h));}
+    }
+    static unsigned coverage(const uint8_t* mask,unsigned side,unsigned size,unsigned x,unsigned y){return DisplayRenderer::coverage(mask,side,size,x,y);}
+};
+}
+// Every character in a renderer string literal must exist in the generated font.
+bool literalsCovered(const char* path){
+    std::ifstream in(path);if(!in){std::cerr<<"Missing source: "<<path<<'\n';return false;}
+    std::string line;bool ok=true;
+    while(std::getline(in,line)){
+        bool quoted=false;std::string text;
+        for(size_t i=0;i<line.size();++i){
+            if(!quoted&&line[i]=='/'&&i+1<line.size()&&line[i+1]=='/')break;
+            if(line[i]=='\\'){++i;continue;}
+            if(line[i]=='"'){quoted=!quoted;continue;}
+            if(quoted)text+=line[i];
+        }
+        const char* p=text.c_str();const char* end=p+text.size();
+        while(p<end){const char* at=p;const uint16_t cp=RendererTestAccess::next(p,end);if(!RendererTestAccess::hasSmallGlyph(cp)){std::cerr<<path<<": no glyph for "<<std::string(at,p)<<'\n';ok=false;}}
+    }
+    return ok;
+}
 int main(int argc,char** argv){const char* dir=argc>1?argv[1]:nullptr;HostSurface s;DisplayRenderer r(s);DisplayData d;
     r.render(d,false);check(s.full==1,"cold start draws full screen");check(s.pixels.front()==display::collegeNavy,"HomeView uses the exact college navy canvas");
     check(s.pixels[158*240+40]==display::collegeNavy,"HomeView weather symbol has no surrounding card");
-    check(std::count(s.pixels.begin(),s.pixels.end(),display::collegeGold)>=80,"HomeView keeps a clearly visible college signature");
+    check(std::count_if(s.pixels.begin(),s.pixels.begin()+40*240,[](Pixel c){return contrast(c,display::collegeNavy)>=3.0;})>=80,"HomeView keeps a clearly visible college signature");
     s.save(dir,"cold.ppm");
     s.writes=0;r.render(d,false);check(s.writes==0,"unchanged frame writes zero pixels");
     d.timeValid=true;d.hour=10;d.minute=21;d.weekday=5;d.day=28;d.month=11;d.weatherKnown=true;d.weatherFresh=true;d.temperature=5;d.icon=DisplayData::WeatherIcon::Cloud;d.alert={State::Clear,true,false,false};r.render(d,false);parity(s,d,false,"valid clock matches cold render");s.save(dir,"clock.ppm");
@@ -98,6 +132,41 @@ int main(int argc,char** argv){const char* dir=argc>1?argv[1]:nullptr;HostSurfac
         frame.alert={State::Unknown,false,false,false};frame.weatherFresh=false;live.render(frame,true);sequence.save(dir,"clock-double-stale.ppm");
         parity(sequence,frame,true,"weather and alert status coexist in night palette");
         frame.timeValid=false;live.render(frame,true);parity(sequence,frame,true,"invalid clock transition preserves weather and status");
+    }
+    {
+        bool covered=true;
+        for(const char* path:{"include/geekdesk/DisplayRenderer.h","include/geekdesk/WeatherRenderer.h","include/geekdesk/WeatherCore.h","include/geekdesk/FaceRenderer.h","include/geekdesk/CollegeLogoRenderer.h","include/geekdesk/SilenceRenderer.h"})covered=literalsCovered(path)&&covered;
+        check(covered,"every on-screen label uses characters present in the font");
+        const State states[]={State::Unknown,State::Clear,State::Active,State::Partial,State::Preliminary};
+        const int pill=std::min(display::silenceAlertTextWidth,std::min(display::weatherAlertWidth,display::collegeAlertPillWidth-16));
+        bool homeFits=true,labelFits=true;
+        for(State state:states)for(bool current:{false,true})for(bool warning:{false,true})for(auto level:{ThreatLevel::Unknown,ThreatLevel::Yellow,ThreatLevel::Red}){
+            const View view(state,current,warning,warning,state,level);const char* first;const char* second;
+            RendererTestAccess::homeLines(view,first,second);
+            homeFits=homeFits&&RendererTestAccess::advance(first)<=display::homeAlertTextWidth&&RendererTestAccess::advance(second)<=display::homeAlertTextWidth;
+            if(warning)labelFits=labelFits&&RendererTestAccess::advance(RendererTestAccess::label(view))<=pill;
+        }
+        check(homeFits,"every Home alert status fits without truncation");
+        check(labelFits,"every compact alert label fits Weather, Logo and Silence");
+        check(display::homeAlertTextCenterX+display::homeAlertTextWidth/2<=display::width,"Home alert text stays on the panel");
+        check(display::homeAlertIconCenterX+display::homeAlertIconSide/2<=display::homeAlertTextCenterX-display::homeAlertTextWidth/2,"Home alert icon does not overlap its text");
+        // Weather rows from top to bottom, using the tallest and deepest letters on each row.
+        struct Row{const char* text;int baseline;};
+        const Row weatherRows[]={{"Мінлива хмарність, Гроза",display::weatherConditionBaseline},{"Макс. −10° · Мін. −10°",display::weatherRangeBaseline},{"0123456789:",display::weatherHourBaseline}};
+        const Row footerRows[]={{"Неактуально",display::weatherFreshnessBaseline},{"Попередня загроза · уточнюємо",display::weatherAlertBaseline}};
+        int top,bottom,previous=0;bool separate=true;
+        for(const auto& row:weatherRows){RendererTestAccess::rows(row.text,top,bottom);separate=separate&&row.baseline+top>=previous;previous=row.baseline+bottom;}
+        separate=separate&&display::weatherIconY-display::weatherHourlyIconSide/2>=previous;previous=display::weatherIconY+display::weatherHourlyIconSide/2;
+        RendererTestAccess::rows("−0123456789°",top,bottom);separate=separate&&display::weatherHourlyTempBaseline+top>=previous&&display::weatherHourlyTempBaseline+bottom<=display::weatherFooterTop;
+        check(separate,"Weather rows do not overlap");
+        previous=display::weatherFooterTop;bool footer=true;
+        for(const auto& row:footerRows){RendererTestAccess::rows(row.text,top,bottom);footer=footer&&row.baseline+top>=previous;previous=row.baseline+bottom;}
+        check(footer&&previous<=display::height,"Weather footer lines are separate and not cut by the panel edge");
+        bool exact=true,solid=true;uint8_t full[800];std::fill(full,full+800,uint8_t(0xFF));
+        for(unsigned y=0;y<40;++y)for(unsigned x=0;x<40;++x){const unsigned i=y*40+x,b=kWeatherRainIcon[i/2];exact=exact&&RendererTestAccess::coverage(kWeatherRainIcon,40,40,x,y)==(i%2?b&15:b>>4);}
+        for(unsigned size:{14U,20U,24U,26U,28U,30U,40U,48U})for(unsigned y=0;y<size;++y)for(unsigned x=0;x<size;++x)solid=solid&&RendererTestAccess::coverage(full,40,size,x,y)==15;
+        check(exact,"native-size icons keep their exact mask");
+        check(solid,"scaled icons keep full coverage at every used size");
     }
     check(sizeof(DisplayRenderer)<512,"renderer object under 512 bytes on host");
     std::cout<<"MEASURE: renderer object "<<sizeof(DisplayRenderer)<<" bytes; glyph masks and metadata "<<sizeof(kSmallPixels)+sizeof(kMediumPixels)+sizeof(kLargePixels)+sizeof(kSmallGlyphs)+sizeof(kMediumGlyphs)+sizeof(kLargeGlyphs)<<" bytes (native alignment)\n";

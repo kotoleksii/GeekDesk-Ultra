@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Generate original two-layer, 24 px weather symbols with 4-bit coverage."""
+"""Generate original two-layer weather symbols with 4-bit coverage.
+
+Shapes use a 24-unit grid; masks are stored at the largest on-screen size.
+"""
 from pathlib import Path
 from math import cos, sin, pi
 from PIL import Image, ImageDraw
 
-SIZE, SCALE = 24, 4
+GRID, SIZE, SCALE = 24, 40, 10
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def render(name):
-    masks = [Image.new('L', (SIZE*SCALE, SIZE*SCALE)) for _ in range(2)]
+    masks = [Image.new('L', (GRID*SCALE, GRID*SCALE)) for _ in range(2)]
     d = [ImageDraw.Draw(m) for m in masks]
 
     def ellipse(layer, box, fill=255):
@@ -59,7 +62,7 @@ def render(name):
 
 def main():
     names=('Sun','Moon','PartlyDay','PartlyNight','Cloud','Fog','Drizzle','Rain','Snow','Thunder')
-    lines=['// Generated original weather symbol masks; see tools/generate_weather_icons.py.','#pragma once','#include <cstdint>','#ifdef ARDUINO_ARCH_ESP8266','#include <pgmspace.h>','#define GD_WEATHER_FLASH PROGMEM','#else','#define GD_WEATHER_FLASH','#endif','namespace geekdesk {','constexpr int kWeatherIconSize=24,kWeatherIconLayerBytes=288;']
+    lines=['// Generated original weather symbol masks; see tools/generate_weather_icons.py.','#pragma once','#include <cstdint>','#ifdef ARDUINO_ARCH_ESP8266','#include <pgmspace.h>','#define GD_WEATHER_FLASH PROGMEM','#else','#define GD_WEATHER_FLASH','#endif','namespace geekdesk {',f'constexpr int kWeatherIconSize={SIZE},kWeatherIconLayerBytes={SIZE*SIZE//2};']
     for name in names:
         data=render(name)
         lines.append(f'static const uint8_t kWeather{name}Icon[] GD_WEATHER_FLASH = {{')

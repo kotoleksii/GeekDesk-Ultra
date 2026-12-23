@@ -18,6 +18,7 @@ FILES = (
     "WiFiServerSecureBearSSL.h",
     "WiFiServerSecureBearSSL.cpp",
     "../../ESP8266HTTPClient/src/ESP8266HTTPClient.cpp",
+    "../../../cores/esp8266/core_esp8266_postmortem.cpp",
 )
 SOURCE_DIR = CORE / RELATIVE
 
@@ -49,6 +50,9 @@ with tempfile.TemporaryDirectory(prefix="geekdesk-bearssl-patch-") as temporary:
     source = (fixture_dir / FILES[1]).read_text(encoding="utf-8")
     server_header = (fixture_dir / FILES[2]).read_text(encoding="utf-8")
     http_source = (fixture_core / RELATIVE / FILES[4]).read_text(encoding="utf-8")
+    postmortem = (fixture_core / RELATIVE / FILES[5]).read_text(encoding="utf-8")
+    if "codeWord(values[0])" not in postmortem or "pos, values[0]" in postmortem:
+        raise SystemExit("FAIL: crash dumps can expose raw stack contents.")
     required = (
         "void setSecureTimeout(uint32_t timeout) { _secureTimeout = timeout; }",
         "void setRequestTimeout(uint32_t timeout);",
@@ -65,6 +69,19 @@ with tempfile.TemporaryDirectory(prefix="geekdesk-bearssl-patch-") as temporary:
     deadline_guard = "if (_requestDeadlineActive && int32_t(millis() - _requestDeadline) >= 0) {"
     if connected_body.index(deadline_guard) > connected_body.index("_engineConnected()"):
         raise SystemExit("FAIL: TLS request deadline is checked after the TLS engine state.")
+    for signature in ("connect(IPAddress ip, uint16_t port) {", "connect(const char* name, uint16_t port) {"):
+        start = source.index("int WiFiClientSecureCtx::" + signature)
+        body = source[start:source.index("\n}\n", start)]
+        if body.count("if (!result) _dropFailedHandshake();") != 1 or body.index("_connectSSL(") > body.index("_dropFailedHandshake"):
+            raise SystemExit("FAIL: a failed TLS handshake can leave its socket open.")
+    drop_start = source.index("void WiFiClientSecureCtx::_dropFailedHandshake() {")
+    drop_body = source[drop_start:source.index("\n}\n", drop_start)]
+    if "discard_received();" not in drop_body or "abort();" not in drop_body or "stop(" in drop_body.replace("until stop()", ""):
+        raise SystemExit("FAIL: failed handshake cleanup must drop buffered records without a blocking flush.")
+    if "const HandshakeStats& handshakeStats() const" not in header or "_handshakeStats.maxStepMs = stepMs" not in source or "_handshakeStats.resumed = " not in source:
+        raise SystemExit("FAIL: TLS connection timing diagnostics are missing.")
+    if source.count("GeekDesk shared TLS record arena") != 1 or "arenaSize = 9120" not in source:
+        raise SystemExit("FAIL: shared TLS record arena is missing.")
     if "GeekDesk accepted-client handshake deadline" not in server_header:
         raise SystemExit("FAIL: accepted-client TLS handshake timeout is missing.")
     if "wipeString(_headers);" not in http_source or "sending request header (redacted)" not in http_source:
@@ -80,4 +97,4 @@ with tempfile.TemporaryDirectory(prefix="geekdesk-bearssl-patch-") as temporary:
     if hashes != repeated:
         raise SystemExit("FAIL: applying the BearSSL timeout patch twice changed Core sources.")
 
-print("PASS: BearSSL deadlines and HTTP authorization wiping patch apply and repeat byte-identically (5 Core files).")
+print("PASS: BearSSL deadlines and HTTP authorization wiping patch apply and repeat byte-identically (6 Core files).")
