@@ -71,9 +71,21 @@ public:
                       display::clockWeatherBottom-display::clockWeatherTop);
                 alertStatus(d);
             }
-            if(full)s_.fill(display::homeStatusDividerX,display::homeStatusDividerTop,1,
-                            display::homeStatusDividerBottom-display::homeStatusDividerTop,
-                            display::homeStatusDivider);
+            if(full){
+                s_.fill(display::flatMargin,display::headerRuleY,display::flatRuleWidth,1,display::flatRule);
+                s_.fill(display::flatMargin,display::homeLowerRuleY,display::flatRuleWidth,1,display::flatRule);
+                s_.fill(display::homeStatusDividerX,display::homeStatusDividerTop,1,
+                        display::homeStatusDividerBottom-display::homeStatusDividerTop,
+                        display::homeStatusDivider);
+            }
+            if(stateChanged){
+                // A bold accent replaces the hairline over the status column, so an alert
+                // stays visible even without a card; the hairline returns when it clears.
+                const bool accentBar=d.alert.warning;
+                s_.fill(display::homeAlertBarX,display::homeAlertBarY,display::homeAlertBarWidth,display::homeAlertBarHeight,
+                        accentBar?alertAccent(d.alert):backgroundColor_);
+                if(!accentBar)s_.fill(display::homeAlertBarX,display::homeLowerRuleY,display::homeAlertBarWidth,1,display::flatRule);
+            }
         }
         previous_=d;previous_.territory[sizeof(previous_.territory)-1]=0;night_=tint;warningScreen_=warning;initialized_=true;
     }
@@ -145,10 +157,8 @@ private:
         else warningIconAt(display::homeAlertIconCenterX,display::homeAlertIconCenterY,
                            display::homeAlertIconSide,accent,
                            d.alert.current?d.alert.level:ThreatLevel::Unknown);
-        centered(first,small(),display::homeAlertTitleBaseline,accent,48,
-                 display::homeAlertTextCenterX,display::homeAlertTextWidth);
-        centered(second,small(),display::homeAlertSubtitleBaseline,accent,48,
-                 display::homeAlertTextCenterX,display::homeAlertTextWidth);
+        leftText(first,small(),display::homeAlertTitleX,display::homeAlertTitleBaseline,accent,display::homeAlertTitleWidth);
+        leftText(second,small(),display::homeAlertSubtitleX,display::homeAlertSubtitleBaseline,accent,display::homeAlertSubtitleWidth);
     }
     void checkIcon(int centerX,int centerY,Pixel color){
         int x0=centerX-7,y0=centerY-1,x1=centerX-2,y1=centerY+5;
@@ -240,15 +250,29 @@ private:
     }
     void clock(const DisplayData& d,Pixel fg,bool full){
         uint16_t now[5],old[5];clockCodes(d,now);clockCodes(previous_,old);int x=display::clockLeft;
-        for(unsigned i=0;i<5;++i){auto g=find(large(),now[i]);if(full||now[i]!=old[i]){clear(x,display::clockTop,g.advance,display::clockBottom-display::clockTop);glyph(large(),g,x,display::clockBaseline,fg);}x+=g.advance;}
+        for(unsigned i=0;i<5;++i){auto g=find(large(),now[i]);if(full||now[i]!=old[i]){clear(x,display::clockTop,g.advance,display::clockBottom-display::clockTop);glyph(large(),g,x,display::clockBaseline,i==2?display::collegeGold:fg);}x+=g.advance;}
+    }
+    // Left-aligned text: the line starts at x and is clipped to maxWidth with an ellipsis.
+    void leftText(const char* t,Font f,int x,int baseline,Pixel c,int maxWidth){
+        int w=textAdvance(t,f);if(w>maxWidth)w=maxWidth;
+        centered(t,f,baseline,c,128,x+w/2,maxWidth);
+    }
+    void rightText(const char* t,Font f,int right,int baseline,Pixel c,int maxWidth){
+        int w=textAdvance(t,f);if(w>maxWidth)w=maxWidth;
+        centered(t,f,baseline,c,128,right-w/2,maxWidth);
     }
     void date(const DisplayData& d,Pixel c,bool tint){
         static const char* weekdays[]={"Понеділок","Вівторок","Середа","Четвер","П’ятниця","Субота","Неділя"};
         static const char* months[]={"січня","лютого","березня","квітня","травня","червня","липня","серпня","вересня","жовтня","листопада","грудня"};
-        char b[80];
-        if(!validTime(d)||d.weekday>6||d.month<1||d.month>12||d.day<1||d.day>31)std::snprintf(b,sizeof(b),"Очікуємо синхронізацію");
-        else std::snprintf(b,sizeof(b),"%s, %u %s",weekdays[d.weekday],unsigned(d.day),months[d.month-1]);
-        centered(b,small(),display::clockDateBaseline,c,128,display::clockDateCenterX,display::clockDateTextWidth);
+        char top[24],bottom[32];
+        if(!validTime(d)||d.weekday>6||d.month<1||d.month>12||d.day<1||d.day>31){
+            std::snprintf(top,sizeof(top),"Очікуємо");std::snprintf(bottom,sizeof(bottom),"синхронізацію");
+        }else{
+            std::snprintf(top,sizeof(top),"%s",weekdays[d.weekday]);
+            std::snprintf(bottom,sizeof(bottom),"%u %s",unsigned(d.day),months[d.month-1]);
+        }
+        leftText(top,medium(),display::clockDateX,display::clockDateBaseline,display::text(tint),display::clockDateTextWidth);
+        leftText(bottom,small(),display::clockDateX,display::clockDateLineBaseline,c,display::clockDateTextWidth);
         collegeLogoMark(display::homeCollegeMarkX,display::homeCollegeMarkY,display::homeCollegeMarkSide,
                         tint?display::collegeNightGold:display::collegeGold,backgroundColor_);
     }

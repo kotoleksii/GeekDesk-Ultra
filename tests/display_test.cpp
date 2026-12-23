@@ -24,6 +24,8 @@ namespace geekdesk {
 struct RendererTestAccess {
     static bool hasSmallGlyph(uint16_t cp){return DisplayRenderer::find(DisplayRenderer::small(),cp).code==cp;}
     static uint16_t next(const char*& p,const char* end){return DisplayRenderer::next(p,end);}
+    static bool hasMediumGlyph(uint16_t cp){return DisplayRenderer::find(DisplayRenderer::medium(),cp).code==cp;}
+    static int mediumAdvance(const char* text){return DisplayRenderer::textAdvance(text,DisplayRenderer::medium());}
     static int advance(const char* text){return DisplayRenderer::textAdvance(text,DisplayRenderer::small());}
     static void homeLines(const View& v,const char*& a,const char*& b){DisplayRenderer::homeAlertLines(v,a,b);}
     static const char* label(const View& v){return DisplayRenderer::alertLabel(v);}
@@ -61,7 +63,7 @@ int main(int argc,char** argv){const char* dir=argc>1?argv[1]:nullptr;HostSurfac
     d.timeValid=true;d.hour=10;d.minute=21;d.weekday=5;d.day=28;d.month=11;d.weatherKnown=true;d.weatherFresh=true;d.temperature=5;d.icon=DisplayData::WeatherIcon::Cloud;d.alert={State::Clear,true,false,false};r.render(d,false);parity(s,d,false,"valid clock matches cold render");s.save(dir,"clock.ppm");
     int markTop=240,markBottom=-1,dateTop=240,dateBottom=-1;
     for(int y=0;y<display::clockDateBottom;++y)for(int x=0;x<240;++x)if(s.pixels[y*240+x]!=display::collegeNavy){
-        if(x<40){markTop=std::min(markTop,y);markBottom=std::max(markBottom,y);}
+        if(x<64){markTop=std::min(markTop,y);markBottom=std::max(markBottom,y);}
         else{dateTop=std::min(dateTop,y);dateBottom=std::max(dateBottom,y);}
     }
     check(markBottom>=markTop&&dateBottom>=dateTop&&std::abs((markTop+markBottom)-(dateTop+dateBottom))<=10,"HomeView date and college mark align on one visual header line");
@@ -74,7 +76,7 @@ int main(int argc,char** argv){const char* dir=argc>1?argv[1]:nullptr;HostSurfac
     // Extreme values must retain a visible gap between icon and text.
     for(int temp=-100;temp<=100;++temp){
         d.temperature=static_cast<int16_t>(temp);d.icon=DisplayData::WeatherIcon::Rain;r.render(d,false);
-        int iconRight=-1,textLeft=240;for(int y=display::clockWeatherTop;y<display::clockWeatherFreshnessBaseline-13;++y)for(int x=0;x<240;++x){
+        int iconRight=-1,textLeft=240;for(int y=display::clockWeatherTop;y<display::clockWeatherBottom;++y)for(int x=0;x<display::homeStatusDividerX;++x){
             const auto c=s.pixels[y*240+x];if(c==display::rain)iconRight=x>iconRight?x:iconRight;
             if(c==display::foreground)textLeft=x<textLeft?x:textLeft;
         }
@@ -111,7 +113,7 @@ int main(int argc,char** argv){const char* dir=argc>1?argv[1]:nullptr;HostSurfac
     r.render(d,false);parity(s,d,false,"unknown clock preview pixel parity");s.save(dir,"clock-unknown.ppm");
     r.render(d,true);parity(s,d,true,"unknown night preview pixel parity");s.save(dir,"night-unknown.ppm");
     r.invalidate();r.render(d,false);parity(s,d,false,"invalidate restores full frame");
-    {HostSurface home;DisplayRenderer homeRenderer(home);DisplayData active;active.timeValid=true;active.hour=12;active.minute=34;active.weatherKnown=true;active.weatherFresh=true;active.temperature=7;active.icon=DisplayData::WeatherIcon::Cloud;active.alert={State::Active,true,true,true,State::Active,ThreatLevel::Red};homeRenderer.render(active,false,false);unsigned iconPixels=0,labelPixels=0;for(int y=display::homeAlertIconCenterY-12;y<display::homeAlertIconCenterY+12;++y)for(int x=display::homeAlertIconCenterX-12;x<display::homeAlertIconCenterX+12;++x)iconPixels+=home.pixels[y*240+x]==display::critical;for(int y=display::homeAlertTitleBaseline-12;y<display::homeAlertSubtitleBaseline+1;++y)for(int x=display::homeAlertTextCenterX-display::homeAlertTextWidth/2;x<display::homeAlertTextCenterX+display::homeAlertTextWidth/2;++x)labelPixels+=home.pixels[y*240+x]==display::critical;check(iconPixels>=20,"HomeView active warning uses a red warning icon");check(labelPixels>=20,"HomeView warning label uses the matching alert color");check(std::find(home.pixels.begin(),home.pixels.end(),display::alertPill)==home.pixels.end(),"HomeView warning status has no surrounding capsule");home.save(dir,"home-warning.ppm");}
+    {HostSurface home;DisplayRenderer homeRenderer(home);DisplayData active;active.timeValid=true;active.hour=12;active.minute=34;active.weatherKnown=true;active.weatherFresh=true;active.temperature=7;active.icon=DisplayData::WeatherIcon::Cloud;active.alert={State::Active,true,true,true,State::Active,ThreatLevel::Red};homeRenderer.render(active,false,false);unsigned iconPixels=0,labelPixels=0;for(int y=display::homeAlertIconCenterY-12;y<display::homeAlertIconCenterY+12;++y)for(int x=display::homeAlertIconCenterX-12;x<display::homeAlertIconCenterX+12;++x)iconPixels+=home.pixels[y*240+x]==display::critical;for(int y=display::homeAlertTitleBaseline-12;y<display::homeAlertSubtitleBaseline+1;++y)for(int x=display::homeAlertSubtitleX;x<display::homeAlertSubtitleX+display::homeAlertSubtitleWidth;++x)labelPixels+=home.pixels[y*240+x]==display::critical;check(iconPixels>=20,"HomeView active warning uses a red warning icon");check(labelPixels>=20,"HomeView warning label uses the matching alert color");check(std::find(home.pixels.begin(),home.pixels.end(),display::alertPill)==home.pixels.end(),"HomeView warning status has no surrounding capsule");home.save(dir,"home-warning.ppm");}
     d.timeValid=false;d.alert={State::Active,true,true,true};r.render(d,true);parity(s,d,true,"invalid time with warning remains safe");s.save(dir,"alert-no-time.ppm");
     // Exercise every minute including the midnight rollover and verify incremental parity.
     {
@@ -143,25 +145,41 @@ int main(int argc,char** argv){const char* dir=argc>1?argv[1]:nullptr;HostSurfac
         for(State state:states)for(bool current:{false,true})for(bool warning:{false,true})for(auto level:{ThreatLevel::Unknown,ThreatLevel::Yellow,ThreatLevel::Red}){
             const View view(state,current,warning,warning,state,level);const char* first;const char* second;
             RendererTestAccess::homeLines(view,first,second);
-            homeFits=homeFits&&RendererTestAccess::advance(first)<=display::homeAlertTextWidth&&RendererTestAccess::advance(second)<=display::homeAlertTextWidth;
+            homeFits=homeFits&&RendererTestAccess::advance(first)<=display::homeAlertTitleWidth&&RendererTestAccess::advance(second)<=display::homeAlertSubtitleWidth;
             if(warning)labelFits=labelFits&&RendererTestAccess::advance(RendererTestAccess::label(view))<=pill;
         }
         check(homeFits,"every Home alert status fits without truncation");
         check(labelFits,"every compact alert label fits Weather, Logo and Silence");
-        check(display::homeAlertTextCenterX+display::homeAlertTextWidth/2<=display::width,"Home alert text stays on the panel");
-        check(display::homeAlertIconCenterX+display::homeAlertIconSide/2<=display::homeAlertTextCenterX-display::homeAlertTextWidth/2,"Home alert icon does not overlap its text");
-        // Weather rows from top to bottom, using the tallest and deepest letters on each row.
-        struct Row{const char* text;int baseline;};
-        const Row weatherRows[]={{"Мінлива хмарність, Гроза",display::weatherConditionBaseline},{"Макс. −10° · Мін. −10°",display::weatherRangeBaseline},{"0123456789:",display::weatherHourBaseline}};
-        const Row footerRows[]={{"Неактуально",display::weatherFreshnessBaseline},{"Попередня загроза · уточнюємо",display::weatherAlertBaseline}};
-        int top,bottom,previous=0;bool separate=true;
-        for(const auto& row:weatherRows){RendererTestAccess::rows(row.text,top,bottom);separate=separate&&row.baseline+top>=previous;previous=row.baseline+bottom;}
-        separate=separate&&display::weatherIconY-display::weatherHourlyIconSide/2>=previous;previous=display::weatherIconY+display::weatherHourlyIconSide/2;
-        RendererTestAccess::rows("−0123456789°",top,bottom);separate=separate&&display::weatherHourlyTempBaseline+top>=previous&&display::weatherHourlyTempBaseline+bottom<=display::weatherFooterTop;
-        check(separate,"Weather rows do not overlap");
-        previous=display::weatherFooterTop;bool footer=true;
-        for(const auto& row:footerRows){RendererTestAccess::rows(row.text,top,bottom);footer=footer&&row.baseline+top>=previous;previous=row.baseline+bottom;}
-        check(footer&&previous<=display::height,"Weather footer lines are separate and not cut by the panel edge");
+        {   // Medium-weight identity text: weekdays and the official college name.
+            const char* medium[]={"Понеділок","Вівторок","Середа","Четвер","П’ятниця","Субота","Неділя","Очікуємо","Запорізький","електротехнічний","фаховий коледж"};
+            bool glyphs=true,fits=true;
+            for(const char* text:medium){const char* p=text;const char* end=p+std::strlen(p);while(p<end)glyphs=glyphs&&RendererTestAccess::hasMediumGlyph(RendererTestAccess::next(p,end));
+                fits=fits&&RendererTestAccess::mediumAdvance(text)<=(std::strlen(text)>=20?display::collegeCardNameWidth:display::headerTextWidth);}
+            check(glyphs,"weekday and college-name characters exist in the Medium font");
+            check(fits,"weekdays fit the header and the college name fits its card");
+        }
+        check(display::homeAlertTitleX+display::homeAlertTitleWidth<=display::width&&display::homeAlertSubtitleX+display::homeAlertSubtitleWidth<=display::width,"Home alert text stays on the panel");
+        check(display::homeAlertIconCenterX+display::homeAlertIconSide/2<=display::homeAlertTitleX,"Home alert icon does not overlap its text");
+        // Flat Weather layout: header, hairline, hero + condition, hairline, hourly columns.
+        int top,bottom;bool separate=true;
+        RendererTestAccess::rows("Запоріжжя",top,bottom);
+        const int headerBottom=display::weatherAlertBaseline;
+        RendererTestAccess::rows("Попередня загроза · уточнюємо",top,bottom);
+        separate=separate&&display::weatherAlertBaseline+bottom<display::headerRuleY&&display::weatherCityBaseline<display::weatherAlertBaseline&&headerBottom<display::headerRuleY;
+        RendererTestAccess::rows("Мінлива хмарність, Гроза",top,bottom);
+        separate=separate&&display::weatherConditionBaseline+top>display::weatherTempBaseline&&display::weatherConditionBaseline+bottom<display::weatherRuleY;
+        RendererTestAccess::rows("Макс. −10°",top,bottom);
+        separate=separate&&display::weatherRangeHighBaseline+top>display::headerRuleY&&display::weatherRangeLowBaseline+bottom<display::weatherConditionBaseline;
+        RendererTestAccess::rows("Неактуально",top,bottom);
+        separate=separate&&display::weatherFreshnessBaseline+top>display::headerRuleY&&display::weatherFreshnessBaseline+bottom<display::weatherStatusStripBottom;
+        separate=separate&&display::weatherHeroIconY-display::weatherHeroIconSide/2>=display::weatherStatusStripBottom&&display::weatherHeroIconY+display::weatherHeroIconSide/2<display::weatherConditionBaseline-12;
+        RendererTestAccess::rows("0123456789:",top,bottom);
+        separate=separate&&display::weatherHourBaseline+top>display::weatherRuleY&&display::weatherHourBaseline+bottom<display::weatherIconY-display::weatherHourlyIconSide/2;
+        separate=separate&&display::weatherIconY+display::weatherHourlyIconSide/2<=display::height;
+        RendererTestAccess::rows("−0123456789°",top,bottom);
+        separate=separate&&display::weatherHourlyTempBaseline+bottom<=display::height&&display::weatherColumnRuleBottom<=display::height;
+        check(separate,"Weather rows do not overlap and stay on the panel");
+        check(display::weatherColumnFirstCenter+2*display::weatherColumnStep+display::weatherColumnStep/2<=display::width,"Weather hourly columns fit the panel");
         bool exact=true,solid=true;uint8_t full[800];std::fill(full,full+800,uint8_t(0xFF));
         for(unsigned y=0;y<40;++y)for(unsigned x=0;x<40;++x){const unsigned i=y*40+x,b=kWeatherRainIcon[i/2];exact=exact&&RendererTestAccess::coverage(kWeatherRainIcon,40,40,x,y)==(i%2?b&15:b>>4);}
         for(unsigned size:{14U,20U,24U,26U,28U,30U,40U,48U})for(unsigned y=0;y<size;++y)for(unsigned x=0;x<size;++x)solid=solid&&RendererTestAccess::coverage(full,40,size,x,y)==15;

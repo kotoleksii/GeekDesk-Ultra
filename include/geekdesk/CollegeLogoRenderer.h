@@ -23,8 +23,14 @@ public:
         const Pixel mark=night?display::collegeNightGold:display::collegeGold;
         r_.background_=&CollegeLogoRenderer::background;
         r_.backgroundContext_=this;
-        const int side=display::collegeLogoCanvasSide;
-        r_.collegeLogoMark((display::width-side)/2,0,side,mark,bg);
+        r_.s_.fill(0,0,display::width,display::height,bg);
+        const int side=display::collegeCardMarkSide;
+        r_.collegeLogoMark((display::width-side)/2,display::collegeCardMarkY,side,mark,bg);
+        // Official institution name; the last line carries the brand gold.
+        const Pixel ink=display::text(night);
+        r_.centered("Запорізький",r_.medium(),display::collegeCardLine1,ink,128,display::center,display::collegeCardNameWidth);
+        r_.centered("електротехнічний",r_.medium(),display::collegeCardLine2,ink,128,display::center,display::collegeCardNameWidth);
+        r_.centered("фаховий коледж",r_.medium(),display::collegeCardLine3,mark,128,display::center,display::collegeCardNameWidth);
         if(data.alert.warning){
             r_.capsule(display::collegeAlertPillX,display::collegeAlertPillY,display::collegeAlertPillWidth,
                        display::collegeAlertPillHeight,DisplayRenderer::alertBackground(data.alert,night));

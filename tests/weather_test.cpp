@@ -50,22 +50,22 @@ int main(int argc,char** argv){const char* dir=argc>1&&argv[1][0]?argv[1]:nullpt
     auto dayPixels=host.pixels;render.render(d,v,"Запоріжжя",Screen::Weather,true,localHour);host.save(dir,"weather-night.ppm");check(host.pixels!=dayPixels,"night palette differs");render.render(d,v,"Запоріжжя",Screen::Weather,false,localHour);check(host.pixels==dayPixels,"night to day pixel parity");
     auto stale=v;stale.fresh=false;d.alert={State::Unknown,false,false,false};render.render(d,stale,"Запоріжжя",Screen::Weather,false,localHour);host.save(dir,"weather-stale.ppm");check(host.pixels!=dayPixels,"stale and unknown state rendered");
     d.alert={State::Active,true,true,true};render.render(d,v,"Запоріжжя",Screen::Weather,true,localHour);HostSurface ref;DisplayRenderer clock(ref);clock.render(d,true);check(host.pixels==ref.pixels,"alert preempts weather even at night");host.save(dir,"weather-alert.ppm");host.writes=0;render.render(d,v,"Запоріжжя",Screen::Weather,true,localHour);check(host.writes==0,"unchanged warning frame zero writes");
-    d.alert={State::Clear,true,false,false};render.render(d,v,"Запоріжжя",Screen::Weather,false,localHour);check(host.pixels==dayPixels,"confirmed clear restores weather");check(std::count(host.pixels.begin()+display::weatherFooterTop*240,host.pixels.end(),display::safeGreen)>0,"weather footer uses green for confirmed no-alert state");render.render(d,v,"Запоріжжя",Screen::Clock,false,localHour);d.weatherKnown=true;d.weatherFresh=true;d.temperature=5;d.icon=weatherIcon(v.sample.sky,v.sample.day);clock.invalidate();clock.render(d,false);check(host.pixels==ref.pixels,"clock receives same cache sample");
+    d.alert={State::Clear,true,false,false};render.render(d,v,"Запоріжжя",Screen::Weather,false,localHour);check(host.pixels==dayPixels,"confirmed clear restores weather");check(std::count(host.pixels.begin(),host.pixels.begin()+display::headerRuleY*240,display::safeGreen)>0,"weather header uses green for confirmed no-alert state");render.render(d,v,"Запоріжжя",Screen::Clock,false,localHour);d.weatherKnown=true;d.weatherFresh=true;d.temperature=5;d.icon=weatherIcon(v.sample.sky,v.sample.day);clock.invalidate();clock.render(d,false);check(host.pixels==ref.pixels,"clock receives same cache sample");
     WeatherView empty;render.render(d,empty,"Запоріжжя",Screen::Weather,false,localHour);host.save(dir,"weather-empty.ppm");check(host.pixels!=dayPixels,"unavailable state distinct");
     auto extreme=v;extreme.sample.temperature=-100;extreme.sample.feels=-100;extreme.sample.low=-100;extreme.sample.high=100;extreme.sample.hours[0].temperature=-100;extreme.sample.hours[0].precipitation=100;render.render(d,extreme,"Дуже довга назва населеного пункту для перевірки",Screen::Weather,false,nullptr);host.save(dir,"weather-extreme.ppm");check(host.writes>0,"long city and extreme numeric values stay in panel bounds");
     std::cout<<"MEASURE: WeatherSample "<<sizeof(WeatherSample)<<" bytes; WeatherCache "<<sizeof(WeatherCache)<<" bytes; ScreenRenderer "<<sizeof(ScreenRenderer)<<" bytes; added glyph data "<<sizeof(kWeatherPixels)+sizeof(kWeatherGlyphs)<<" bytes (native alignment)\n";
     auto shortForecast=v;shortForecast.sample.count=1;render.render(d,shortForecast,"Запоріжжя",Screen::Weather,false,localHour);host.save(dir,"weather-one-hour.ppm");
     HostSurface singleRef;ScreenRenderer single(singleRef);single.render(d,shortForecast,"Запоріжжя",Screen::Weather,false,localHour);check(host.pixels==singleRef.pixels,"single forecast recenters without stale pixels");
     shortForecast.sample.hours[0].sky=Condition::Unknown;render.render(d,shortForecast,"Запоріжжя",Screen::Weather,false,localHour);check(host.pixels!=singleRef.pixels,"unknown forecast icon is not a cloud");
-    // Status-only changes must preserve every pixel above the footer.
+    // Status-only changes must preserve every pixel below the header strip.
     render.render(d,v,"Запоріжжя",Screen::Weather,false,localHour);
     const auto freshFrame=host.pixels;host.writes=0;
     auto old=v;old.fresh=false;d.alert={State::Unknown,false,false,false};
     render.render(d,old,"Запоріжжя",Screen::Weather,false,localHour);
     const unsigned footerWrites=host.writes;
-    const bool topUnchanged=std::equal(host.pixels.begin(),host.pixels.begin()+display::weatherFooterTop*240,freshFrame.begin());
-    if(footerWrites>=16000||!topUnchanged){int firstDiff=-1;for(int i=0;i<display::weatherFooterTop*240;++i)if(host.pixels[i]!=freshFrame[i]){firstDiff=i/240;break;}std::cerr<<"Weather footer diagnostic: writes="<<footerWrites<<" firstDiffY="<<firstDiff<<'\n';}
-    check(footerWrites<16000&&topUnchanged,"status-only update stays within footer");
+    const bool topUnchanged=std::equal(host.pixels.begin()+display::weatherStatusStripBottom*240,host.pixels.end(),freshFrame.begin()+display::weatherStatusStripBottom*240);
+    if(footerWrites>=30000||!topUnchanged){int firstDiff=-1;for(int i=display::weatherStatusStripBottom*240;i<240*240;++i)if(host.pixels[i]!=freshFrame[i]){firstDiff=i/240;break;}std::cerr<<"Weather footer diagnostic: writes="<<footerWrites<<" firstDiffY="<<firstDiff<<'\n';}
+    check(footerWrites<30000&&topUnchanged,"status-only update stays within the header strip");
     HostSurface statusRef;ScreenRenderer statusRenderer(statusRef);statusRenderer.render(d,old,"Запоріжжя",Screen::Weather,false,localHour);
     check(host.pixels==statusRef.pixels,"partial footer matches full render");
     d.alert={State::Clear,true,false,false};render.render(d,v,"Запоріжжя",Screen::Weather,false,localHour);check(host.pixels==freshFrame,"fresh status restores exact frame");
@@ -76,7 +76,7 @@ int main(int argc,char** argv){const char* dir=argc>1&&argv[1][0]?argv[1]:nullpt
     for(bool daylight:{true,false})for(auto sky:conditions){
         auto sample=v;sample.sample.count=1;sample.sample.hours[0].sky=sky;sample.sample.hours[0].day=daylight;
         render.render(d,sample,"Запоріжжя",Screen::Weather,false,localHour);
-        for(int y=0;y<24;++y)for(int x=0;x<24;++x)icons[index][y*24+x]=host.pixels[(display::weatherIconY-12+y)*240+108+x];
+        for(int y=0;y<24;++y)for(int x=0;x<24;++x)icons[index][y*24+x]=host.pixels[(display::weatherIconY-12+y)*240+91+x];
         ++index;
     }
     bool distinct=true;for(unsigned i=0;i<9;++i)for(unsigned j=i+1;j<9;++j)if(icons[i]==icons[j]){distinct=false;std::cerr<<"Duplicate daylight forecast icon samples: "<<i<<','<<j<<'\n';}
@@ -100,13 +100,11 @@ int main(int argc,char** argv){const char* dir=argc>1&&argv[1][0]?argv[1]:nullpt
     host.save(dir,"weather-clear.ppm");const auto clearSky=host.pixels;
     skyFrame.sample.sky=Condition::PartlyCloudy;render.render(d,skyFrame,"Запоріжжя",Screen::Weather,false,localHour);
     const auto cloudSky=host.pixels;
-    bool varies=false,changed=false;
-    // Compare same-parity background pixels outside the text band, so ordered dithering is not mistaken for cloud texture.
-    for(int y=30;y<140;y+=2)for(int x=0;x<26;x+=2){
-        varies=varies||cloudSky[y*240+x]!=cloudSky[y*240+238-x];
-        changed=changed||cloudSky[y*240+x]!=clearSky[y*240+x];
-    }
-    check(changed&&varies,"atmosphere changes with condition and horizontal cloud density");
+    // The flat brand canvas does not depend on the sky condition; only the icon and text change.
+    bool sameCanvas=true;
+    for(int y=70;y<84;++y)for(int x=0;x<240;++x)sameCanvas=sameCanvas&&cloudSky[y*240+x]==clearSky[y*240+x];
+    check(sameCanvas,"weather canvas is one brand gradient independent of the condition");
+    check(cloudSky[2*240+2]!=cloudSky[237*240+2]&&(cloudSky[237*240+2]>>11)==0,"weather canvas is a navy gradient without red");
     skyFrame.sample.day=false;for(unsigned i=0;i<skyFrame.sample.count;++i){skyFrame.sample.hours[i].day=false;skyFrame.sample.hours[i].utc+=9*3600;}render.render(d,skyFrame,"Запоріжжя",Screen::Weather,false,localHour);host.save(dir,"weather-partly-night.ppm");
     render.render(d,skyFrame,"Запоріжжя",Screen::Clock,false,localHour);host.save(dir,"clock-partly-night.ppm");
     auto expectedClock=d;expectedClock.weatherKnown=skyFrame.known;expectedClock.weatherFresh=skyFrame.fresh;
@@ -126,8 +124,9 @@ int main(int argc,char** argv){const char* dir=argc>1&&argv[1][0]?argv[1]:nullpt
         HostSurface target;ScreenRenderer brand(target);brand.render(face,sampleFace,"Запоріжжя",Screen::CollegeLogo,false,localHour);
         check(target.pixels.front()==display::collegeNavy&&std::find(target.pixels.begin(),target.pixels.end(),display::collegeGold)!=target.pixels.end(),"college identity screen uses the source palette and logo mask");
         int minX=240,minY=240,maxX=-1,maxY=-1;
-        for(int i=0;i<240*240;++i)if(target.pixels[i]==display::collegeGold){const int x=i%240,y=i/240;minX=std::min(minX,x);minY=std::min(minY,y);maxX=std::max(maxX,x);maxY=std::max(maxY,y);}
-        check(maxX-minX+1>=168&&maxY-minY+1>=168,"college identity occupies about 72 percent of the full display");
+        for(int i=0;i<130*240;++i)if(target.pixels[i]==display::collegeGold){const int x=i%240,y=i/240;minX=std::min(minX,x);minY=std::min(minY,y);maxX=std::max(maxX,x);maxY=std::max(maxY,y);}
+        check(maxX-minX+1>=90&&maxY-minY+1>=90,"college identity shows the vector mark at 100 pixels above the name");
+        unsigned nameGold=0;for(int i=140*240;i<205*240;++i)nameGold+=target.pixels[i]==display::collegeGold;check(nameGold>=100,"college identity prints the institution name with a gold last line");
         target.save(dir,"college-logo.ppm");target.writes=0;brand.render(face,sampleFace,"Запоріжжя",Screen::CollegeLogo,false,localHour);check(target.writes==0,"unchanged college logo page writes zero pixels");
         auto warning=face;warning.alert={State::Active,true,true,true,State::Active,ThreatLevel::Red};brand.render(warning,sampleFace,"Запоріжжя",Screen::CollegeLogo,false,localHour);
         check(target.pixels.front()==display::black&&std::find(target.pixels.begin(),target.pixels.end(),display::collegeNavy)==target.pixels.end(),"warning replaces the full-screen college logo");
