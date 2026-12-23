@@ -36,9 +36,7 @@ public:
         const uint8_t colon=motion::colonLevel(ms,enabled),bar=motion::barLevel(ms,enabled);
         const bool warning=d.alert.warning;
         if(warningScreen_){
-            if(bar!=barLevel_){barLevel_=bar;const State kind=d.alert.current?d.alert.state:d.alert.lastKnown;const bool retained=d.alert.previouslyActive&&kind!=State::Active;
-                const auto level=retained?ThreatLevel::Unknown:d.alert.level;
-                s_.fill(0,0,display::width,display::alertBarHeight,pulsed(level==ThreatLevel::Red?red:level==ThreatLevel::Yellow?display::threatYellow:display::caution));}
+            if(bar!=barLevel_){barLevel_=bar;s_.fill(0,0,display::width,display::alertBarHeight,pulsed(screenAccent(d.alert)));}
             return;
         }
         if(colon!=colonLevel_&&validTime(d)){colonLevel_=colon;int x=display::clockLeft;
@@ -129,12 +127,22 @@ private:
         }
     }
     void capsule(int x,int y,int w,int h,Pixel color){roundedRect(x,y,w,h,h/2,color);}
+    // A stale warning whose last state is no longer Active is shown without a level.
+    static bool retainedWarning(const View& alert){
+        const State kind=alert.current?alert.state:alert.lastKnown;
+        return alert.previouslyActive&&kind!=State::Active;
+    }
+    static ThreatLevel shownLevel(const View& alert){return retainedWarning(alert)?ThreatLevel::Unknown:alert.level;}
+    static Pixel screenAccent(const View& alert){
+        const ThreatLevel level=shownLevel(alert);
+        return level==ThreatLevel::Red?red:level==ThreatLevel::Yellow?display::threatYellow:display::caution;
+    }
     struct AlertText { const char* title1; const char* title2; const char* sub; const char* action1; const char* action2; };
     static AlertText alertText(const View& alert){
         const State kind=alert.current?alert.state:alert.lastKnown;
-        const bool retained=alert.previouslyActive&&kind!=State::Active;
+        const bool retained=retainedWarning(alert);
         const bool prelim=kind==State::Preliminary&&!retained;
-        const ThreatLevel level=retained?ThreatLevel::Unknown:alert.level;
+        const ThreatLevel level=shownLevel(alert);
         AlertText t{"Тривога","невідома","Повітряна загроза","Перейдіть","в укриття"};
         if(level==ThreatLevel::Red){t.title1="Червоний";t.title2="рівень";}
         else if(level==ThreatLevel::Yellow){t.title1="Жовтий";t.title2="рівень";}
@@ -151,10 +159,8 @@ private:
     }
     // Full-screen alert: accent bar, header, icon with two-line level, one cause line, one action.
     void alertScreen(const DisplayData& d){
-        const State kind=d.alert.current?d.alert.state:d.alert.lastKnown;
-        const bool retained=d.alert.previouslyActive&&kind!=State::Active;
-        const auto level=retained?ThreatLevel::Unknown:d.alert.level;
-        const Pixel accent=level==ThreatLevel::Red?red:level==ThreatLevel::Yellow?display::threatYellow:display::caution;
+        const ThreatLevel level=shownLevel(d.alert);
+        const Pixel accent=screenAccent(d.alert);
         const AlertText t=alertText(d.alert);
         clear(0,0,display::width,display::alertHeaderTop);
         clear(0,display::alertRuleY,display::width,display::height-display::alertRuleY);
