@@ -124,9 +124,15 @@ int main(int argc,char** argv){const char* dir=argc>1&&argv[1][0]?argv[1]:nullpt
         HostSurface target;ScreenRenderer brand(target);brand.render(face,sampleFace,"Запоріжжя",Screen::CollegeLogo,false,localHour);
         check(target.pixels.front()==display::collegeNavy&&std::find(target.pixels.begin(),target.pixels.end(),display::collegeGold)!=target.pixels.end(),"college identity screen uses the source palette and logo mask");
         int minX=240,minY=240,maxX=-1,maxY=-1;
-        for(int i=0;i<130*240;++i)if(target.pixels[i]==display::collegeGold){const int x=i%240,y=i/240;minX=std::min(minX,x);minY=std::min(minY,y);maxX=std::max(maxX,x);maxY=std::max(maxY,y);}
+        for(int i=0;i<145*240;++i)if(target.pixels[i]==display::collegeGold){const int x=i%240,y=i/240;minX=std::min(minX,x);minY=std::min(minY,y);maxX=std::max(maxX,x);maxY=std::max(maxY,y);}
         check(maxX-minX+1>=90&&maxY-minY+1>=90,"college identity shows the vector mark at 100 pixels above the name");
-        unsigned nameGold=0;for(int i=140*240;i<205*240;++i)nameGold+=target.pixels[i]==display::collegeGold;check(nameGold>=100,"college identity prints the institution name with a gold last line");
+        unsigned nameGold=0;for(int i=190*240;i<218*240;++i)nameGold+=target.pixels[i]==display::collegeGold;check(nameGold>=100,"college identity prints the institution name with a gold last line");
+        {   // The whole identity block (mark plus name) is optically centered on the panel.
+            int top=240,bottom=-1,left=240,right=-1;
+            for(int i=0;i<240*240;++i)if(target.pixels[i]!=display::collegeNavy){const int x=i%240,y=i/240;top=std::min(top,y);bottom=std::max(bottom,y);left=std::min(left,x);right=std::max(right,x);}
+            check(std::abs(left-(239-right))<=2,"college identity is horizontally centered");
+            check(std::abs(top-(239-bottom))<=3,"college identity is vertically centered");
+        }
         target.save(dir,"college-logo.ppm");target.writes=0;brand.render(face,sampleFace,"Запоріжжя",Screen::CollegeLogo,false,localHour);check(target.writes==0,"unchanged college logo page writes zero pixels");
         auto warning=face;warning.alert={State::Active,true,true,true,State::Active,ThreatLevel::Red};brand.render(warning,sampleFace,"Запоріжжя",Screen::CollegeLogo,false,localHour);
         check(target.pixels.front()==display::black&&std::find(target.pixels.begin(),target.pixels.end(),display::collegeNavy)==target.pixels.end(),"warning replaces the full-screen college logo");
