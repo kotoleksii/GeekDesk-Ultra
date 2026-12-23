@@ -3,7 +3,7 @@ set -eu
 cd "$(dirname "$0")"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
-for name in alert_state_test core_test display_test alerts_in_ua_test http_response_policy_test settings_test runtime_test persistence_test warning_persistence_test wifi_diagnostics_test; do
+for name in active_alerts_scan_test alert_state_test core_test display_test alerts_in_ua_test http_response_policy_test settings_test runtime_test persistence_test warning_persistence_test wifi_diagnostics_test; do
   ${CXX:-c++} -std=c++11 -Wall -Wextra -Werror -pedantic -Iinclude "tests/$name.cpp" -o "$TMP/$name"
   if [ "$name" = display_test ] && [ -n "${1:-}" ]; then "$TMP/$name" "$1"; else "$TMP/$name"; fi
 done
