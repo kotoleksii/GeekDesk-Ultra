@@ -34,6 +34,19 @@ struct RendererTestAccess {
         const char* end=text+std::strlen(text);top=0;bottom=0;
         while(text<end){const auto g=DisplayRenderer::find(DisplayRenderer::small(),next(text,end));if(!g.h)continue;top=std::min(top,int(g.y));bottom=std::max(bottom,int(g.y)+int(g.h));}
     }
+    static bool alertTextFits(const View& v){
+        const auto t=DisplayRenderer::alertText(v);
+        const auto ti=DisplayRenderer::title(),bo=DisplayRenderer::body();
+        for(const char* line:{t.title1,t.title2,t.action1,t.action2,t.sub}){
+            const bool isBody=line==t.sub;const auto f=isBody?bo:ti;
+            const char* end=line+std::strlen(line);const char* p=line;
+            while(p<end){const uint16_t cp=next(p,end);if(DisplayRenderer::find(f,cp).code!=cp)return false;}
+        }
+        return DisplayRenderer::textAdvance(t.title1,ti)<=display::alertTitleWidth&&DisplayRenderer::textAdvance(t.title2,ti)<=display::alertTitleWidth
+            &&DisplayRenderer::textAdvance(t.action1,ti)<=display::alertRuleWidth&&DisplayRenderer::textAdvance(t.action2,ti)<=display::alertRuleWidth
+            &&DisplayRenderer::textAdvance(t.sub,bo)<=display::alertRuleWidth;
+    }
+    static bool bodyHas(uint16_t cp){return DisplayRenderer::find(DisplayRenderer::body(),cp).code==cp;}
     static unsigned coverage(const uint8_t* mask,unsigned side,unsigned size,unsigned x,unsigned y){return DisplayRenderer::coverage(mask,side,size,x,y);}
 };
 }
@@ -86,7 +99,7 @@ int main(int argc,char** argv){const char* dir=argc>1?argv[1]:nullptr;HostSurfac
     d.temperature=-100;r.render(d,false);s.save(dir,"clock-extreme.ppm");parity(s,d,false,"extreme temperature after sequential updates");
     d.icon=DisplayData::WeatherIcon::Unknown;r.render(d,false);parity(s,d,false,"unknown weather icon removes previous icon");
     d.temperature=2;d.icon=DisplayData::WeatherIcon::Cloud;d.hour=23;d.minute=8;r.render(d,true);check(s.full==2,"night transition repaints");check(s.pixels.front()==display::collegeNavy,"night HomeView keeps the exact college brand canvas");check(s.pixels[158*240+40]==display::collegeNavy,"night weather symbol has no surrounding card");check(contrast(display::nightForeground,display::collegeNavy)>=7.0,"night primary text reaches 7:1 contrast on brand navy");check(contrast(display::nightMuted,display::collegeNavy)>=4.5,"night secondary text reaches 4.5:1 contrast on brand navy");check(contrast(display::collegeNightGold,display::collegeNavy)>=3.0,"night college mark reaches 3:1 contrast on brand navy");parity(s,d,true,"night pixel parity");s.save(dir,"night.ppm");
-    d.alert={State::Active,true,true,true};r.render(d,true);check(s.full==3,"alert interrupts night");check(s.pixels.front()==display::black,"full-screen warning keeps its black canvas");parity(s,d,true,"alert pixel parity");s.save(dir,"alert.ppm");
+    d.alert={State::Active,true,true,true};r.render(d,true);check(s.full==3,"alert interrupts night");check(s.pixels[100*240]==display::black&&s.pixels[0]!=display::black,"full-screen warning keeps its black canvas under a 4 px accent bar");parity(s,d,true,"alert pixel parity");s.save(dir,"alert.ppm");
     d.alert={State::Unknown,false,true,true};r.render(d,true);parity(s,d,true,"stale active retains warning");s.save(dir,"alert-stale.ppm");
     d.alert={State::Partial,true,true,true};r.render(d,false);parity(s,d,false,"partial cannot replace active warning");
     std::snprintf(d.territory,sizeof(d.territory),"Запорізька область, територіальна громада");r.render(d,false);parity(s,d,false,"long territory clipped safely");s.save(dir,"long-territory.ppm");
@@ -149,6 +162,10 @@ int main(int argc,char** argv){const char* dir=argc>1?argv[1]:nullptr;HostSurfac
             if(warning)labelFits=labelFits&&RendererTestAccess::advance(RendererTestAccess::label(view))<=pill;
         }
         check(homeFits,"every Home alert status fits without truncation");
+        {bool alertFits=true;const State states2[]={State::Unknown,State::Clear,State::Active,State::Preliminary,State::Partial};
+         for(State st:states2)for(State last:states2)for(bool cur:{false,true})for(bool prev:{false,true})for(auto lv:{ThreatLevel::Unknown,ThreatLevel::Yellow,ThreatLevel::Red}){View v(st,cur,true,prev,last,lv);alertFits=alertFits&&RendererTestAccess::alertTextFits(v);}
+         check(alertFits,"every full-screen alert text fits its column and has Body and Title glyphs");
+         check(RendererTestAccess::bodyHas(0x2212)&&RendererTestAccess::bodyHas(':')&&RendererTestAccess::bodyHas(0x2026),"Body font covers the clock, minus and ellipsis");}
         check(labelFits,"every compact alert label fits Weather, Logo and Silence");
         {   // Medium-weight identity text: weekdays and the official college name.
             const char* medium[]={"Понеділок","Вівторок","Середа","Четвер","П’ятниця","Субота","Неділя","Очікуємо","Запорізький","електротехнічний","фаховий коледж"};

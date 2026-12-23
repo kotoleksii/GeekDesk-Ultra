@@ -135,7 +135,7 @@ int main(int argc,char** argv){const char* dir=argc>1&&argv[1][0]?argv[1]:nullpt
         }
         target.save(dir,"college-logo.ppm");target.writes=0;brand.render(face,sampleFace,"Запоріжжя",Screen::CollegeLogo,false,localHour);check(target.writes==0,"unchanged college logo page writes zero pixels");
         auto warning=face;warning.alert={State::Active,true,true,true,State::Active,ThreatLevel::Red};brand.render(warning,sampleFace,"Запоріжжя",Screen::CollegeLogo,false,localHour);
-        check(target.pixels.front()==display::black&&std::find(target.pixels.begin(),target.pixels.end(),display::collegeNavy)==target.pixels.end(),"warning replaces the full-screen college logo");
+        check(target.pixels[100*240]==display::black&&std::find(target.pixels.begin(),target.pixels.end(),display::collegeNavy)==target.pixels.end(),"warning replaces the full-screen college logo");
         check(std::find(target.pixels.begin(),target.pixels.end(),display::collegeGold)!=target.pixels.end(),"warning keeps only the small college mark");target.save(dir,"alert-logo-mark.ppm");
         brand.render(face,sampleFace,"Запоріжжя",Screen::CollegeLogo,false,localHour);check(target.pixels.front()==display::collegeNavy,"college identity returns after confirmed clear");
     }
@@ -160,7 +160,7 @@ int main(int argc,char** argv){const char* dir=argc>1&&argv[1][0]?argv[1]:nullpt
         target.save(dir,"silence-day.ppm");target.writes=0;observance.render(silence,WeatherView{},"Запоріжжя",Screen::Silence,false,localHour);check(target.writes==0,"unchanged minute of silence card writes no pixels");
         auto warning=silence;warning.alert={State::Active,true,true,true,State::Active,ThreatLevel::Red};
         observance.render(warning,WeatherView{},"Запоріжжя",Screen::Silence,false,localHour,false);
-        check(target.pixels.front()==display::black,"full warning preempts the minute of silence when required");
+        check(target.pixels[100*240]==display::black,"full warning preempts the minute of silence when required");
         observance.render(warning,WeatherView{},"Запоріжжя",Screen::Silence,false,localHour,true);
         check(target.pixels.front()==display::collegeNavy&&std::find(target.pixels.begin(),target.pixels.end(),display::alertPill)!=target.pixels.end(),"silence card keeps the current alert visibly pinned");
         target.save(dir,"silence-warning.ppm");

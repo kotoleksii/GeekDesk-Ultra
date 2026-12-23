@@ -1,6 +1,7 @@
 #pragma once
 #include "DisplayPolicy.h"
 #include "DisplayGlyphs.h"
+#include "DisplayGlyphsAlert.h"
 #include "DisplayTokens.h"
 #include "CollegeLogoMask.h"
 #include "AlertIcons.h"
@@ -34,59 +35,10 @@ public:
         // Keep the Home canvas on the exact college brand color in both day and night modes.
         // Night mode still dims the foreground, mark and weather card independently.
         backgroundColor_=warning?black:display::collegeNavy;
-        const bool full=!initialized_||warning!=warningScreen_||tint!=night_;
-        const bool timeChanged=full||d.timeValid!=previous_.timeValid||d.hour!=previous_.hour||d.minute!=previous_.minute;
-        const bool dateChanged=full||validTime(d)!=validTime(previous_)||d.day!=previous_.day||d.month!=previous_.month||d.weekday!=previous_.weekday;
-        const bool stateChanged=full||d.alert.state!=previous_.alert.state||d.alert.current!=previous_.alert.current||d.alert.previouslyActive!=previous_.alert.previouslyActive||d.alert.lastKnown!=previous_.alert.lastKnown||d.alert.level!=previous_.alert.level;
-        const bool territoryChanged=full||std::strncmp(d.territory,previous_.territory,sizeof(d.territory))!=0;
-        const bool weatherChanged=full||d.weatherKnown!=previous_.weatherKnown||d.weatherFresh!=previous_.weatherFresh||d.temperature!=previous_.temperature||d.icon!=previous_.icon;
-        if(full)s_.fill(0,0,240,240,backgroundColor_);
-        const Pixel fg=display::text(tint), muted=display::secondary(tint);
-        if(warning){
-            if(stateChanged){
-                clear(0,0,display::width,display::alertTerritoryTop);
-                const State kind=d.alert.current?d.alert.state:d.alert.lastKnown;
-                const bool retained=d.alert.previouslyActive&&kind!=State::Active;
-                const auto level=retained?ThreatLevel::Unknown:d.alert.level;
-                const Pixel accent=level==ThreatLevel::Red?red:level==ThreatLevel::Yellow?display::threatYellow:fg;
-                warningIcon(accent,level);
-                centered(level==ThreatLevel::Red?"Червоний рівень":level==ThreatLevel::Yellow?"Жовтий рівень":"Тривога",medium(),display::alertTitleBaseline,accent);
-                centered(level==ThreatLevel::Yellow?(kind==State::Preliminary&&!retained?"Попередня загроза":"Жовтий рівень"):level==ThreatLevel::Red?"Повітряна загроза":kind==State::Preliminary&&!retained?"Попередня загроза":"Рівень невідомий",small(),display::alertSubtitleBaseline,muted);
-                if(!d.alert.current)centered("Очікуємо оновлення",small(),display::alertFreshnessBaseline,fg);
-                if(retained)centered("Стан уточнюється",small(),display::alertScopeBaseline,muted);
-                else if(kind==State::Partial)centered("Окремі райони / громади",small(),display::alertScopeBaseline,muted);
-                centered(kind==State::Preliminary&&!retained?"Перевірте сповіщення":"Перейдіть в укриття",kind==State::Preliminary&&!retained?small():medium(),display::alertActionBaseline,fg);
-                collegeLogoMark(display::collegeLogoBadgeX,display::collegeLogoBadgeY,display::collegeLogoBadgeSide,display::collegeGold,black);
-            }
-            if(territoryChanged){clear(0,display::alertTerritoryTop,display::width,display::alertTimeTop-display::alertTerritoryTop);centered(d.territory,small(),display::alertTerritoryBaseline,muted,sizeof(d.territory));}
-            if(timeChanged){clear(0,display::alertTimeTop,display::width,display::height-display::alertTimeTop);char b[16];if(validTime(d))std::snprintf(b,sizeof(b),"%02u:%02u",unsigned(d.hour),unsigned(d.minute));else std::snprintf(b,sizeof(b),"−−:−−");centered(b,small(),display::alertTimeBaseline,muted);}
-        }else{
-            if(dateChanged){clear(0,display::clockDateTop,display::width,display::clockDateBottom-display::clockDateTop);date(d,muted,tint);}
-            if(timeChanged)clock(d,fg,full);
-            if(weatherChanged){clear(0,display::clockWeatherTop,display::homeStatusDividerX,
-                                     display::clockWeatherBottom-display::clockWeatherTop);weather(d,fg,muted,tint);}
-            if(stateChanged){
-                clear(display::homeStatusDividerX+1,display::clockWeatherTop,
-                      display::width-display::homeStatusDividerX-1,
-                      display::clockWeatherBottom-display::clockWeatherTop);
-                alertStatus(d);
-            }
-            if(full){
-                s_.fill(display::flatMargin,display::headerRuleY,display::flatRuleWidth,1,display::flatRule);
-                s_.fill(display::flatMargin,display::homeLowerRuleY,display::flatRuleWidth,1,display::flatRule);
-                s_.fill(display::homeStatusDividerX,display::homeStatusDividerTop,1,
-                        display::homeStatusDividerBottom-display::homeStatusDividerTop,
-                        display::homeStatusDivider);
-            }
-            if(stateChanged){
-                // A bold accent replaces the hairline over the status column, so an alert
-                // stays visible even without a card; the hairline returns when it clears.
-                const bool accentBar=d.alert.warning;
-                s_.fill(display::homeAlertBarX,display::homeAlertBarY,display::homeAlertBarWidth,display::homeAlertBarHeight,
-                        accentBar?alertAccent(d.alert):backgroundColor_);
-                if(!accentBar)s_.fill(display::homeAlertBarX,display::homeLowerRuleY,display::homeAlertBarWidth,1,display::flatRule);
-            }
-        }
+        const Dirty dirty=dirtyRegions(d,!initialized_||warning!=warningScreen_||tint!=night_);
+        if(dirty.full)s_.fill(0,0,240,240,backgroundColor_);
+        if(warning)renderAlertScreen(d,dirty);
+        else renderHome(d,dirty,tint);
         previous_=d;previous_.territory[sizeof(previous_.territory)-1]=0;night_=tint;warningScreen_=warning;initialized_=true;
     }
 private:
@@ -95,11 +47,64 @@ private:
     friend class CollegeLogoRenderer;
     friend class SilenceRenderer;
     friend struct RendererTestAccess;
+    // Which regions differ from the previous frame; a full repaint marks all of them.
+    struct Dirty{bool full,time,date,state,territory,weather;};
+    Dirty dirtyRegions(const DisplayData& d,bool full)const{
+        Dirty r{full,false,false,false,false,false};
+        r.time=full||d.timeValid!=previous_.timeValid||d.hour!=previous_.hour||d.minute!=previous_.minute;
+        r.date=full||validTime(d)!=validTime(previous_)||d.day!=previous_.day||d.month!=previous_.month||d.weekday!=previous_.weekday;
+        r.state=full||d.alert.state!=previous_.alert.state||d.alert.current!=previous_.alert.current||d.alert.previouslyActive!=previous_.alert.previouslyActive||d.alert.lastKnown!=previous_.alert.lastKnown||d.alert.level!=previous_.alert.level;
+        r.territory=full||std::strncmp(d.territory,previous_.territory,sizeof(d.territory))!=0;
+        r.weather=full||d.weatherKnown!=previous_.weatherKnown||d.weatherFresh!=previous_.weatherFresh||d.temperature!=previous_.temperature||d.icon!=previous_.icon;
+        return r;
+    }
+    void renderAlertScreen(const DisplayData& d,const Dirty& dirty){
+        if(dirty.state)alertScreen(d);
+        if(dirty.territory)alertTerritory(d);
+        if(dirty.time)alertTime(d);
+    }
+    void alertTerritory(const DisplayData& d){
+        clear(display::alertTerritoryX,display::alertHeaderTop,display::alertTerritoryWidth,display::alertHeaderHeight);
+        leftText(d.territory,body(),display::alertTerritoryX,display::alertHeaderBaseline,display::alertHeaderText,display::alertTerritoryWidth);
+    }
+    void alertTime(const DisplayData& d){
+        clear(display::alertTimeX,display::alertHeaderTop,display::alertTimeWidth,display::alertHeaderHeight);
+        char text[16];
+        if(validTime(d))std::snprintf(text,sizeof(text),"%02u:%02u",unsigned(d.hour),unsigned(d.minute));
+        else std::snprintf(text,sizeof(text),"−−:−−");
+        rightText(text,body(),display::alertTimeRight,display::alertHeaderBaseline,display::alertHeaderMuted,display::alertTimeWidth);
+    }
+    void renderHome(const DisplayData& d,const Dirty& dirty,bool tint){
+        const Pixel fg=display::text(tint),muted=display::secondary(tint);
+        if(dirty.date){clear(0,display::clockDateTop,display::width,display::clockDateBottom-display::clockDateTop);date(d,muted,tint);}
+        if(dirty.time)clock(d,fg,dirty.full);
+        if(dirty.weather){clear(0,display::clockWeatherTop,display::homeStatusDividerX,display::clockWeatherBottom-display::clockWeatherTop);weather(d,fg,muted,tint);}
+        if(dirty.state){
+            clear(display::homeStatusDividerX+1,display::clockWeatherTop,display::width-display::homeStatusDividerX-1,display::clockWeatherBottom-display::clockWeatherTop);
+            alertStatus(d);
+        }
+        if(dirty.full)homeRules();
+        if(dirty.state)homeAlertBar(d);
+    }
+    void homeRules(){
+        s_.fill(display::flatMargin,display::headerRuleY,display::flatRuleWidth,1,display::flatRule);
+        s_.fill(display::flatMargin,display::homeLowerRuleY,display::flatRuleWidth,1,display::flatRule);
+        s_.fill(display::homeStatusDividerX,display::homeStatusDividerTop,1,display::homeStatusDividerBottom-display::homeStatusDividerTop,display::homeStatusDivider);
+    }
+    // A bold accent replaces the hairline over the status column, so an alert
+    // stays visible even without a card; the hairline returns when it clears.
+    void homeAlertBar(const DisplayData& d){
+        const bool accentBar=d.alert.warning;
+        s_.fill(display::homeAlertBarX,display::homeAlertBarY,display::homeAlertBarWidth,display::homeAlertBarHeight,accentBar?alertAccent(d.alert):backgroundColor_);
+        if(!accentBar)s_.fill(display::homeAlertBarX,display::homeLowerRuleY,display::homeAlertBarWidth,1,display::flatRule);
+    }
     using Background = Pixel (*)(void*,int,int);
     Background background_=nullptr; void* backgroundContext_=nullptr;
     struct Font { const Glyph* glyphs; unsigned count; const uint8_t* pixels; };
     static Font small(){return {kSmallGlyphs,sizeof(kSmallGlyphs)/sizeof(Glyph),kSmallPixels};}
     static Font medium(){return {kMediumGlyphs,sizeof(kMediumGlyphs)/sizeof(Glyph),kMediumPixels};}
+    static Font body(){return {kBodyGlyphs,sizeof(kBodyGlyphs)/sizeof(Glyph),kBodyPixels};}
+    static Font title(){return {kTitleGlyphs,sizeof(kTitleGlyphs)/sizeof(Glyph),kTitlePixels};}
     static Font compact(){return {kCompactGlyphs,sizeof(kCompactGlyphs)/sizeof(Glyph),kCompactPixels};}
     static Font large(){return {kLargeGlyphs,sizeof(kLargeGlyphs)/sizeof(Glyph),kLargePixels};}
     static constexpr Pixel black=display::black,red=display::critical,amber=display::caution;
@@ -118,6 +123,50 @@ private:
         }
     }
     void capsule(int x,int y,int w,int h,Pixel color){roundedRect(x,y,w,h,h/2,color);}
+    struct AlertText { const char* title1; const char* title2; const char* sub; const char* action1; const char* action2; };
+    static AlertText alertText(const View& alert){
+        const State kind=alert.current?alert.state:alert.lastKnown;
+        const bool retained=alert.previouslyActive&&kind!=State::Active;
+        const bool prelim=kind==State::Preliminary&&!retained;
+        const ThreatLevel level=retained?ThreatLevel::Unknown:alert.level;
+        AlertText t{"Тривога","невідома","Повітряна загроза","Перейдіть","в укриття"};
+        if(level==ThreatLevel::Red){t.title1="Червоний";t.title2="рівень";}
+        else if(level==ThreatLevel::Yellow){t.title1="Жовтий";t.title2="рівень";}
+        else if(retained){}
+        else if(prelim){t.title1="Попередня";t.title2="загроза";}
+        else if(kind==State::Partial){t.title1="Часткова";t.title2="тривога";}
+        else if(kind==State::Active){t.title1="Повітряна";t.title2="тривога";}
+        if(retained)t.sub="Стан уточнюється";
+        else if(!alert.current)t.sub="Очікуємо оновлення";
+        else if(kind==State::Partial)t.sub="Окремі райони";
+        else if(prelim)t.sub="Попередня загроза";
+        if(prelim){t.action1="Перевірте";t.action2="сповіщення";}
+        return t;
+    }
+    // Full-screen alert: accent bar, header, icon with two-line level, one cause line, one action.
+    void alertScreen(const DisplayData& d){
+        const State kind=d.alert.current?d.alert.state:d.alert.lastKnown;
+        const bool retained=d.alert.previouslyActive&&kind!=State::Active;
+        const auto level=retained?ThreatLevel::Unknown:d.alert.level;
+        const Pixel accent=level==ThreatLevel::Red?red:level==ThreatLevel::Yellow?display::threatYellow:display::caution;
+        const AlertText t=alertText(d.alert);
+        clear(0,0,display::width,display::alertHeaderTop);
+        clear(0,display::alertRuleY,display::width,display::height-display::alertRuleY);
+        s_.fill(0,0,display::width,display::alertBarHeight,accent);
+        collegeLogoMark(display::alertMarkX,display::alertMarkY,display::alertMarkSide,display::collegeGold,black);
+        s_.fill(display::alertMarginX,display::alertRuleY,display::alertRuleWidth,1,display::alertRule);
+        const uint8_t* mask=level==ThreatLevel::Yellow?kAlertYellowMask:level==ThreatLevel::Red?kAlertRedMask:kAlertUnknownMask;
+        for(int y=0;y<display::alertIconSide;++y){
+            for(int x=0;x<display::alertIconSide;++x)row_[x]=shade(accent,coverage(mask,display::alertIconSize,unsigned(display::alertIconSide),unsigned(x),unsigned(y)),black);
+            s_.span(display::alertMarginX,display::alertIconY+y,row_,unsigned(display::alertIconSide));
+        }
+        leftText(t.title1,title(),display::alertTitleX,display::alertTitle1Baseline,accent,display::alertTitleWidth);
+        leftText(t.title2,title(),display::alertTitleX,display::alertTitle2Baseline,accent,display::alertTitleWidth);
+        leftText(t.sub,body(),display::alertMarginX,display::alertSubBaseline,display::alertSubText,display::alertRuleWidth);
+        s_.fill(display::alertMarginX,display::alertSubRuleY,display::alertRuleWidth,1,display::alertRule);
+        leftText(t.action1,title(),display::alertMarginX,display::alertAction1Baseline,display::foreground,display::alertRuleWidth);
+        leftText(t.action2,title(),display::alertMarginX,display::alertAction2Baseline,display::foreground,display::alertRuleWidth);
+    }
     static const char* alertLabel(const View& alert){
         if(!alert.current)return "Тривога · уточнюємо";
         const State kind=alert.state;
@@ -275,14 +324,6 @@ private:
         leftText(bottom,small(),display::clockDateX,display::clockDateLineBaseline,c,display::clockDateTextWidth);
         collegeLogoMark(display::homeCollegeMarkX,display::homeCollegeMarkY,display::homeCollegeMarkSide,
                         tint?display::collegeNightGold:display::collegeGold,backgroundColor_);
-    }
-    // Antialiased original monochrome pictograms; fixed 48-pixel row storage.
-    void warningIcon(Pixel accent,ThreatLevel level){
-        const uint8_t* mask=level==ThreatLevel::Yellow?kAlertYellowMask:level==ThreatLevel::Red?kAlertRedMask:kAlertUnknownMask;
-        for(unsigned y=0;y<display::alertIconSize;++y){
-            for(unsigned x=0;x<display::alertIconSize;++x){const unsigned i=y*display::alertIconSize+x;const unsigned b=readByte(mask+i/2);row_[x]=shade(accent,i%2?b&15:b>>4);}
-            s_.span(display::center-display::alertIconSize/2,display::alertIconTop+int(y),row_,display::alertIconSize);
-        }
     }
     // Both information faces use exactly the same antialiased weather symbols.
     void weatherSymbol(int x,int y,DisplayData::WeatherIcon kind,Pixel monochrome,bool tint,int size){
