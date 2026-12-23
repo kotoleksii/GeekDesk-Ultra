@@ -79,7 +79,7 @@ public:
                               scheduled==Screen::Warning,scheduled);
         BootProgress progress;progress.wifi=online_;progress.time=t.valid;progress.alerts=f.display.alert.current;progress.weather=f.weather.known;
         if(minuteOfSilence)splash_.skip();
-        if(splash_.update(now_,progress,f.display.alert)){
+        if(splash_.update(now_,progress)){
             const uint8_t brightness=night?settings_.nightBrightness:settings_.dayBrightness;
             f.policy={Screen::Boot,brightness,night,false};
             f.bootLevel=motion::bootLevel(uint32_t(now_),!settings_.reduceMotion);
