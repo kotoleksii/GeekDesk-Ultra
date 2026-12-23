@@ -15,9 +15,12 @@ int main(){
      check(s.update(1499,all,none),"the splash stays at least 1.5 s");
      check(!s.update(1500,all,none)&&!s.update(1700,progress(false,false,false,false),none),"it ends after the hold once everything arrived and never returns");}
     {BootSplash s;s.update(0,progress(true,true,false,false),none);check(s.update(24999,progress(true,true,false,false),none)&&!s.update(25000,progress(true,true,false,false),none),"a missing answer cannot keep the splash longer than 25 s");}
-    {BootSplash s;check(!s.update(0,progress(false,false,false,false),active),"an active alert at power-on skips the splash");check(!s.update(10,progress(false,false,false,false),none),"and the splash does not return");}
-    {BootSplash s;check(!s.update(0,progress(false,false,false,false),restored),"a restored warning skips the splash");}
-    {BootSplash s;s.update(0,progress(true,false,false,false),none);check(!s.update(500,progress(true,true,false,false),active),"an alert that arrives during the splash ends it at once");}
+    {BootSplash s;const BootProgress none4=progress(false,false,false,false);
+     check(s.update(0,none4,active)&&s.update(7999,none4,active),"a standing alert does not cut the splash short");
+     check(!s.update(8000,none4,active)&&!s.update(8100,none4,none),"it yields to the alert after 8 s and never returns");}
+    {BootSplash s;const BootProgress none4=progress(false,false,false,false);
+     check(s.update(7999,none4,restored)&&!s.update(8000,none4,restored),"a restored warning is shown after the same grace");}
+    {BootSplash s;check(s.update(100,all,active),"with an alert the splash still plays");check(!s.update(2100,all,active),"and ends normally once everything arrived");}
     {BootSplash s;s.update(0,progress(false,false,false,false),none);s.skip();check(!s.update(10,progress(false,false,false,false),none),"skip() ends the splash for the minute of silence");}
     std::cout<<checks<<" boot splash checks passed\n";
     return failures?1:0;

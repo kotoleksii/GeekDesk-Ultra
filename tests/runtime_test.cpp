@@ -25,6 +25,7 @@ int main(){
     check(noTokenWeather.job==Job::Weather&&noTokenRuntime.frame(calendar).display.alert.state==State::Unknown,"missing token disables alerts without blocking weather");
     noTokenRuntime.completeWeather(noTokenWeather,false,WeatherSample());
     check(noTokenRuntime.restoreWarning(12),"configured territory restores historical warning");
+    noTokenRuntime.tick(9000,true); // past the splash's alert grace
     auto historical=noTokenRuntime.frame(calendar);
     check(historical.display.alert.warning&&!historical.display.alert.current&&historical.display.alert.state==State::Unknown,"restored warning remains historical and unknown");
     check(historical.policy.screen==Screen::Warning,"historical warning keeps screen priority");
@@ -136,6 +137,8 @@ int main(){
      check(first.policy.screen==Screen::Boot&&first.bootLevel==0,"the first frame after power-on is the boot splash");
      Settings quiet;quiet.reduceMotion=true;Runtime reduced;reduced.tick(0,false);check(reduced.configure(quiet)&&reduced.frame(calendar).policy.screen==Screen::Boot,"reduced motion still shows the splash");
      Runtime late;late.tick(0,false);late.frame(calendar);late.tick(25000,false);check(late.frame(calendar).policy.screen!=Screen::Boot,"the splash gives way after 25 s without answers");
-     Runtime warned;warned.tick(0,false);Settings territory;territory.territory=12;check(warned.configure(territory)&&warned.restoreWarning(12)&&warned.frame(calendar).display.alert.warning&&warned.frame(calendar).policy.screen!=Screen::Boot,"a restored warning is never hidden by the splash");}
+     Runtime warned;warned.tick(0,false);Settings territory;territory.territory=12;
+     check(warned.configure(territory)&&warned.restoreWarning(12)&&warned.frame(calendar).policy.screen==Screen::Boot,"a standing warning still lets the splash play at power-on");
+     warned.tick(8000,false);check(warned.frame(calendar).display.alert.warning&&warned.frame(calendar).policy.screen!=Screen::Boot,"the splash yields to a standing warning after 8 s");}
     std::cout<<checks<<" runtime checks passed\n";
 }
