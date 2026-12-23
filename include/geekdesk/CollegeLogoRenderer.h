@@ -41,22 +41,24 @@ public:
         r_.backgroundContext_=nullptr;
         lastWarning_=data.alert.warning;lastCurrent_=data.alert.current;lastState_=data.alert.state;
         lastKnown_=data.alert.lastKnown;lastPreviouslyActive_=data.alert.previouslyActive;lastLevel_=data.alert.level;
-        shownFill_=-1;valid_=true;
+        valid_=true;
     }
 
-    // Start-up progress: the track and its gold part. Only this strip is repainted.
-    void progress(uint8_t filled,bool night){
-        if(!valid_)return;
-        const Pixel mark=night?display::collegeNightGold:display::collegeGold;
-        const int fill=filled>display::bootLineWidth?display::bootLineWidth:filled;
-        if(fill==shownFill_&&drawnNight_==night)return;
-        r_.s_.fill(display::bootLineX,display::bootLineY,display::bootLineWidth,display::bootLineHeight,display::bootLineTrack);
-        if(fill>0)r_.s_.fill(display::bootLineX,display::bootLineY,fill,display::bootLineHeight,mark);
-        shownFill_=fill;drawnNight_=night;
+    // Start-up screen: the mark alone on the brand canvas, drawn at `level` (0..255) of its colour.
+    void boot(uint8_t level,bool night){
+        const Pixel bg=night?display::collegeNightNavy:display::collegeNavy;
+        if(!valid_||night_!=night){
+            r_.s_.fill(0,0,display::width,display::height,bg);
+            night_=night;valid_=true;shownLevel_=-1;
+        }
+        if(level==shownLevel_)return;
+        const Pixel gold=night?display::collegeNightGold:display::collegeGold;
+        r_.collegeLogoMark(display::bootMarkX,display::bootMarkY,display::bootMarkSide,DisplayRenderer::mix(gold,bg,level),bg);
+        shownLevel_=level;
     }
 
 private:
-    int shownFill_=-1;bool drawnNight_=false;
+    int shownLevel_=-1;
     DisplayRenderer& r_;
     bool valid_=false,night_=false,lastWarning_=false,lastCurrent_=false,lastPreviouslyActive_=false;
     State lastState_=State::Unknown,lastKnown_=State::Unknown;

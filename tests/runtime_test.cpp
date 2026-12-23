@@ -133,7 +133,7 @@ int main(){
      Settings s;check(cardsOf(s).weather&&cardsOf(s).college&&s.minuteOfSilence,"all cards and the minute of silence are on by default");}
     {// Boot splash in the runtime: first frame, alert override, timeout, and reduced motion.
      Runtime fresh;fresh.tick(0,false);auto first=fresh.frame(calendar);
-     check(first.policy.screen==Screen::Boot&&first.bootLinePixels==0,"the first frame after power-on is the boot splash");
+     check(first.policy.screen==Screen::Boot&&first.bootLevel==0,"the first frame after power-on is the boot splash");
      Settings quiet;quiet.reduceMotion=true;Runtime reduced;reduced.tick(0,false);check(reduced.configure(quiet)&&reduced.frame(calendar).policy.screen==Screen::Boot,"reduced motion still shows the splash");
      Runtime late;late.tick(0,false);late.frame(calendar);late.tick(25000,false);check(late.frame(calendar).policy.screen!=Screen::Boot,"the splash gives way after 25 s without answers");
      Runtime warned;warned.tick(0,false);Settings territory;territory.territory=12;check(warned.configure(territory)&&warned.restoreWarning(12)&&warned.frame(calendar).display.alert.warning&&warned.frame(calendar).policy.screen!=Screen::Boot,"a restored warning is never hidden by the splash");}

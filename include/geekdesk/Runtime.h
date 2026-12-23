@@ -4,12 +4,13 @@
 #include "SettingsCore.h"
 #include "WeatherRenderer.h"
 #include "BootSplash.h"
+#include "Motion.h"
 namespace geekdesk {
 struct RuntimeFrame {
     DisplayData display;
     WeatherView weather;
     Presentation policy{Screen::Clock,80,false,false};
-    uint8_t bootLinePixels=0; // filled width of the start-up progress line
+    uint8_t bootLevel=255; // intensity of the start-up mark
 };
 using LocalCalendar = bool (*)(uint64_t,DisplayData&);
 // Single owner of request IDs, cached observations and screen selection.
@@ -81,7 +82,7 @@ public:
         if(splash_.update(now_,progress,f.display.alert)){
             const uint8_t brightness=night?settings_.nightBrightness:settings_.dayBrightness;
             f.policy={Screen::Boot,brightness,night,false};
-            f.bootLinePixels=splash_.linePixels(now_,!settings_.reduceMotion);
+            f.bootLevel=motion::bootLevel(uint32_t(now_),!settings_.reduceMotion);
         }
         return f;
     }

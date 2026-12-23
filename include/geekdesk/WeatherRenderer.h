@@ -119,18 +119,18 @@ private:
 class ScreenRenderer {
 public:
     explicit ScreenRenderer(Surface& s):clock_(s),weather_(clock_),faces_(clock_),logo_(clock_),silence_(clock_){}
-    void render(const DisplayData& d,const WeatherView& w,const char* city,Screen preferred,bool night,LocalHour hour,bool allowAlertOverride=false,uint8_t bootLinePixels=0){
+    void render(const DisplayData& d,const WeatherView& w,const char* city,Screen preferred,bool night,LocalHour hour,bool allowAlertOverride=false,uint8_t bootLevel=255){
         const Screen screen=preferred==Screen::Warning?Screen::Warning:normalScreen(preferred);
         if(screen!=previous_){clock_.invalidate();weather_.invalidate();faces_.invalidate();logo_.invalidate();silence_.invalidate();previous_=screen;}
         DisplayData data=d;
         data.weatherKnown=w.known;data.weatherFresh=w.fresh;data.temperature=w.sample.temperature;
         data.icon=weatherIcon(w.sample.sky,w.sample.day);
         if(screen==Screen::CollegeLogo)logo_.render(data,night,allowAlertOverride);
-        else if(screen==Screen::Boot){logo_.render(data,night);logo_.progress(bootLinePixels,night);}
+        else if(screen==Screen::Boot&&!data.alert.warning)logo_.boot(bootLevel,night);
         else if(screen==Screen::Silence)silence_.render(data,night,allowAlertOverride);
         else if(screen==Screen::Weather)weather_.render(data,w,city,night,hour,allowAlertOverride);
         else if(screen==Screen::Analog||screen==Screen::Modular)faces_.render(data,screen,night);
-        else clock_.render(data,night,screen==Screen::Warning);
+        else clock_.render(data,night,screen==Screen::Warning||screen==Screen::Boot);
     }
     // Motion applies to Home and the full-screen alert only; other screens stay still.
     void motion(const DisplayData& d,Screen preferred,bool night,uint32_t ms,bool enabled){

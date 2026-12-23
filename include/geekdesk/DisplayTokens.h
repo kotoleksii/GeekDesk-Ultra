@@ -66,9 +66,8 @@ constexpr int faceFooterTop=214,faceFooterBaseline=231,analogCenterY=105;
 constexpr Pixel collegeNavy=rgb(0,35,94),collegeGold=rgb(255,182,0);
 constexpr Pixel collegeNightNavy=collegeNavy,collegeNightGold=collegeGold;
 constexpr int collegeLogoBadgeSide=28;
-// Start-up progress line under the college name: 2 px, 120 px wide, centred.
-constexpr int bootLineY=226,bootLineHeight=2,bootLineWidth=120,bootLineX=(width-bootLineWidth)/2;
-constexpr Pixel bootLineTrack=rgb(41,68,112);
+// Start-up screen: the college mark alone, centred.
+constexpr int bootMarkSide=120,bootMarkX=(width-bootMarkSide)/2,bootMarkY=(height-bootMarkSide)/2;
 // College identity card: vector mark above the full institution name.
 constexpr int collegeCardMarkSide=100,collegeCardMarkY=26,collegeCardNameWidth=216;
 constexpr int collegeCardLine1=162,collegeCardLine2=186,collegeCardLine3=210;
