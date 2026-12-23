@@ -18,6 +18,19 @@ def method_source(name):
     return SOURCE[start:end]
 
 
+class LocalAdminMemoryTests(unittest.TestCase):
+    def test_pending_connections_are_limited_to_one(self):
+        self.assertIn("pendingConnectionLimit = 1;", SOURCE)
+        self.assertIn("server_.begin(httpsPort, pendingConnectionLimit);", method_source("begin"))
+
+    def test_low_memory_closes_the_waiting_connection(self):
+        handle = method_source("handle")
+        low = handle.index("ESP.getFreeHeap() < minimumFreeHeap")
+        end = handle.index("loadTlsCredentials()")
+        self.assertLess(low, end)
+        self.assertIn("waiting.stop(1);", handle[low:end])
+
+
 class LocalAdminSecurityTests(unittest.TestCase):
     def test_request_header_and_csrf_buffers_are_wiped(self):
         self.assertIn("SensitiveBytes wipeLine(line, sizeof(line));", method_source("readRequest"))
