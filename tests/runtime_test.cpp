@@ -88,18 +88,18 @@ int main(){
     check(cards.update(activeAlert,0)==Screen::Warning,"HomeView shows a new active warning immediately");
     check(cards.update(activeAlert,9999)==Screen::Warning&&cards.update(activeAlert,10000)==Screen::Clock,"full-screen warning lasts exactly ten seconds");
     View retainedAlert{State::Unknown,false,true,true,State::Active,ThreatLevel::Red};
-    check(cards.update(retainedAlert,199999)==Screen::Clock&&cards.update(activeAlert,200000)==Screen::Weather,"fresh confirmation of the same retained warning does not reset HomeView rotation");
-    check(cards.update(activeAlert,210000)==Screen::Clock&&cards.update(activeAlert,400000)==Screen::CollegeLogo,"HomeView shows the college logo in the second equal slot");
-    check(cards.update(activeAlert,410000)==Screen::Clock&&cards.update(activeAlert,600000)==Screen::Warning,"HomeView repeats the full-screen warning in the third equal slot");
+    check(cards.update(retainedAlert,299999)==Screen::Clock&&cards.update(activeAlert,300000)==Screen::Weather,"fresh confirmation of the same retained warning does not reset HomeView rotation");
+    check(cards.update(activeAlert,308000)==Screen::Clock&&cards.update(activeAlert,600000)==Screen::CollegeLogo,"HomeView shows the college logo in the second equal slot");
+    check(cards.update(activeAlert,608000)==Screen::Clock&&cards.update(activeAlert,900000)==Screen::Warning,"HomeView repeats the full-screen warning in the third equal slot");
     View clearAlert{State::Clear,true,false,false,State::Clear,ThreatLevel::Unknown};
-    check(cards.update(clearAlert,600001)==Screen::Clock&&cards.update(clearAlert,800000)==Screen::Weather&&cards.update(clearAlert,1000000)==Screen::CollegeLogo,"cleared-warning cycle alternates weather and the logo");
+    check(cards.update(clearAlert,900001)==Screen::Clock&&cards.update(clearAlert,1200000)==Screen::Weather&&cards.update(clearAlert,1500000)==Screen::CollegeLogo,"cleared-warning cycle alternates weather and the logo");
     {
         // Boot with a warning restored from storage: Home first, no duplicate full-screen card.
         HomeViewScreenSchedule boot;
         View restored{State::Unknown,false,true,true,State::Active,ThreatLevel::Unknown};
         check(boot.update(restored,0)==Screen::Clock&&boot.update(restored,5000)==Screen::Clock,"restored warning starts on Home, not full screen");
         check(boot.update(activeAlert,9000)==Screen::Clock&&boot.update(activeAlert,30000)==Screen::Clock,"first fresh poll confirming the restored warning does not interrupt Home");
-        check(boot.update(activeAlert,60000)==Screen::Weather&&boot.update(activeAlert,260000)==Screen::CollegeLogo&&boot.update(activeAlert,460000)==Screen::Warning,"restored warning keeps the normal equal-slot rotation");
+        check(boot.update(activeAlert,120000)==Screen::Weather&&boot.update(activeAlert,420000)==Screen::CollegeLogo&&boot.update(activeAlert,720000)==Screen::Warning,"restored warning keeps the normal equal-slot rotation");
         HomeViewScreenSchedule changedLevel;
         View yellow{State::Active,true,true,true,State::Active,ThreatLevel::Yellow};
         changedLevel.update(restored,0);changedLevel.update(yellow,1000);
@@ -113,12 +113,12 @@ int main(){
         check(cleared.update(activeAlert,2000)==Screen::Warning,"a new warning after that clear is shown full screen");
     }
     HomeViewScreenSchedule calm;
-    check(calm.update(clearAlert,0)==Screen::Clock&&calm.update(clearAlert,59999)==Screen::Clock,"Home remains the default before the first card");
-    check(calm.update(clearAlert,60000)==Screen::Weather&&calm.update(clearAlert,69999)==Screen::Weather&&calm.update(clearAlert,70000)==Screen::Clock,"weather card has a ten-second window");
-    check(calm.update(clearAlert,260000)==Screen::CollegeLogo&&calm.update(clearAlert,269999)==Screen::CollegeLogo&&calm.update(clearAlert,270000)==Screen::Clock,"college logo alternates in the next equal slot");
+    check(calm.update(clearAlert,0)==Screen::Clock&&calm.update(clearAlert,119999)==Screen::Clock,"Home remains the default before the first card");
+    check(calm.update(clearAlert,120000)==Screen::Weather&&calm.update(clearAlert,127999)==Screen::Weather&&calm.update(clearAlert,128000)==Screen::Clock,"weather card has a ten-second window");
+    check(calm.update(clearAlert,420000)==Screen::CollegeLogo&&calm.update(clearAlert,427999)==Screen::CollegeLogo&&calm.update(clearAlert,428000)==Screen::Clock,"college logo alternates in the next equal slot");
     HomeViewScreenSchedule memorial;
-    check(memorial.update(clearAlert,0)==Screen::Clock&&memorial.update(clearAlert,60000,true)==Screen::Silence&&memorial.update(clearAlert,119999,true)==Screen::Silence,"minute of silence takes the full screen during local 09:00 minute");
-    check(memorial.update(clearAlert,120000,false)==Screen::Clock,"minute of silence ends when local minute changes");
+    check(memorial.update(clearAlert,0)==Screen::Clock&&memorial.update(clearAlert,120000,true)==Screen::Silence&&memorial.update(clearAlert,179999,true)==Screen::Silence,"minute of silence takes the full screen during local 09:00 minute");
+    check(memorial.update(clearAlert,180000,false)==Screen::Clock,"minute of silence ends when local minute changes");
     HomeViewScreenSchedule interruptedMemorial;
     check(interruptedMemorial.update(clearAlert,0)==Screen::Clock&&interruptedMemorial.update(activeAlert,60000,true)==Screen::Warning&&interruptedMemorial.update(activeAlert,69999,true)==Screen::Warning&&interruptedMemorial.update(activeAlert,70000,true)==Screen::Silence,"fresh warning interrupts and then returns to the silence screen");
     check(presentation(activeAlert,Screen::Clock,false,80,5,false,Screen::Silence).screen==Screen::Silence&&presentation(activeAlert,Screen::Clock,false,80,5,false,Screen::Silence).allowAlertOverride,"silence screen keeps the current alert capsule visible");
@@ -127,11 +127,11 @@ int main(){
     Runtime preferred;preferred.tick(0,false);preferred.tick(30000,false);faces.rotate=false;check(preferred.configure(faces)&&preferred.frame(calendar).policy.screen==Screen::Analog,"runtime uses fixed selected face without valid time");
     {// Optional cards and the minute of silence can be turned off; the alert card never can.
      CardSet noWeather;noWeather.weather=false;CardSet none;none.weather=none.college=false;View clearView{State::Clear,true,false,false};
-     HomeViewScreenSchedule a;check(a.update(clearView,0,false,noWeather)==Screen::Clock&&a.update(clearView,60000,false,noWeather)==Screen::CollegeLogo,"turning the weather card off leaves the college card in the first slot");
-     HomeViewScreenSchedule b;check(b.update(clearView,0,false,none)==Screen::Clock&&b.update(clearView,60000,false,none)==Screen::Clock&&b.update(clearView,260000,false,none)==Screen::Clock,"with every optional card off Home stays on screen");
-     HomeViewScreenSchedule w;check(w.update(activeAlert,0,false,none)==Screen::Warning&&w.update(activeAlert,60000,false,none)==Screen::Clock&&w.update(activeAlert,260000,false,none)==Screen::Warning,"the alert card stays in the rotation when every optional card is off");
+     HomeViewScreenSchedule a;check(a.update(clearView,0,false,noWeather)==Screen::Clock&&a.update(clearView,120000,false,noWeather)==Screen::CollegeLogo,"turning the weather card off leaves the college card in the first slot");
+     HomeViewScreenSchedule b;check(b.update(clearView,0,false,none)==Screen::Clock&&b.update(clearView,120000,false,none)==Screen::Clock&&b.update(clearView,420000,false,none)==Screen::Clock,"with every optional card off Home stays on screen");
+     HomeViewScreenSchedule w;check(w.update(activeAlert,0,false,none)==Screen::Warning&&w.update(activeAlert,60000,false,none)==Screen::Clock&&w.update(activeAlert,300000,false,none)==Screen::Warning,"the alert card stays in the rotation when every optional card is off");
      Runtime quiet;Settings off;off.minuteOfSilence=false;quiet.tick(0,false);check(quiet.configure(off)&&quiet.synchronize(uint64_t(nineUtc))&&quiet.frame(calendar).policy.screen!=Screen::Silence,"minute of silence can be turned off");
-     Settings s;check(cardsOf(s).weather&&cardsOf(s).college&&s.minuteOfSilence,"all cards and the minute of silence are on by default");}
+     Settings s;check(cardsOf(s).weather&&!cardsOf(s).college&&s.minuteOfSilence,"weather and the minute of silence are on by default, the college card is off");}
     {// Boot splash in the runtime: first frame, alert override, timeout, and reduced motion.
      Runtime fresh;fresh.tick(0,false);auto first=fresh.frame(calendar);
      check(first.policy.screen==Screen::Boot&&first.bootLevel==0,"the first frame after power-on is the boot splash");

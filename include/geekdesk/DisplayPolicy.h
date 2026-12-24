@@ -4,9 +4,9 @@
 namespace geekdesk {
 enum class Screen : uint8_t { Clock, Weather, Warning, Analog, Modular, CollegeLogo, Silence, Boot };
 inline Screen faceScreen(Face f){switch(f){case Face::Weather:return Screen::Weather;case Face::Analog:return Screen::Analog;case Face::Modular:return Screen::Modular;default:return Screen::Clock;}}
-constexpr uint64_t homeViewFirstCardAtMs=60000ULL;
-constexpr uint64_t homeViewCardDurationMs=10000ULL;
-constexpr uint64_t homeViewSlotPeriodMs=200000ULL;
+constexpr uint64_t homeViewFirstCardAtMs=120000ULL;
+constexpr uint64_t homeViewCardDurationMs=8000ULL,homeViewAlertChangeMs=10000ULL;
+constexpr uint64_t homeViewSlotPeriodMs=300000ULL;
 constexpr uint8_t warningHomeBrightnessFloor=20;
 inline Screen preferredFaceScreen(const Settings& s,bool night,uint64_t now){
     if(night&&s.nightFace!=Face::Follow)return faceScreen(s.nightFace);
@@ -35,7 +35,7 @@ public:
         if(changed){
             warningSeen_=true;lastState_=observedState;lastLevel_=alert.level;
             initialized_=true;nextSlotAt_=now+homeViewSlotPeriodMs;nextSlot_=0;
-            activeScreen_=Screen::Warning;activeUntil_=now+homeViewCardDurationMs;
+            activeScreen_=Screen::Warning;activeUntil_=now+homeViewAlertChangeMs;
             return activeScreen_;
         }
         if(!alert.warning){
