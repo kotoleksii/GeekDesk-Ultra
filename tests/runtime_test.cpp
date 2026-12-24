@@ -63,7 +63,7 @@ int main(){
     check(integrated.frame(calendar).weather.fresh,"frame uses same weather cache");
     integrated.tick(1,false);integrated.tick(2,true);check(!integrated.frame(calendar).weather.fresh,"runtime reconnect marks weather stale");
     Settings rotated;rotated.rotate=true;rotated.rotationSeconds=10;check(integrated.configure(rotated),"rotation setting applies");
-    integrated.tick(10000,true);check(integrated.frame(calendar).policy.screen==Screen::Weather,"rotation selects weather");
+    integrated.tick(30000,true);check(integrated.frame(calendar).policy.screen==Screen::Weather,"rotation selects weather");
     rotated.latitude++;check(integrated.configure(rotated)&&!integrated.frame(calendar).weather.known,"location invalidates integrated cache");
     request=integrated.start(true,false);
     check(request.job==Job::Weather,"location change immediately requests weather");
@@ -123,7 +123,7 @@ int main(){
     check(presentation(activeAlert,Screen::Clock,false,80,5,false,Screen::Silence).screen==Screen::Silence&&presentation(activeAlert,Screen::Clock,false,80,5,false,Screen::Silence).allowAlertOverride,"silence screen keeps the current alert capsule visible");
     tm nine{};nine.tm_year=126;nine.tm_mon=11;nine.tm_mday=20;nine.tm_hour=9;nine.tm_isdst=-1;const time_t nineUtc=mktime(&nine);
     Runtime atNine;atNine.tick(0,false);check(atNine.synchronize(uint64_t(nineUtc))&&atNine.frame(calendar).policy.screen==Screen::Silence,"runtime selects silence at Kyiv local 09:00");
-    Runtime preferred;preferred.tick(0,false);faces.rotate=false;check(preferred.configure(faces)&&preferred.frame(calendar).policy.screen==Screen::Analog,"runtime uses fixed selected face without valid time");
+    Runtime preferred;preferred.tick(0,false);preferred.tick(30000,false);faces.rotate=false;check(preferred.configure(faces)&&preferred.frame(calendar).policy.screen==Screen::Analog,"runtime uses fixed selected face without valid time");
     {// Optional cards and the minute of silence can be turned off; the alert card never can.
      CardSet noWeather;noWeather.weather=false;CardSet none;none.weather=none.college=false;View clearView{State::Clear,true,false,false};
      HomeViewScreenSchedule a;check(a.update(clearView,0,false,noWeather)==Screen::Clock&&a.update(clearView,60000,false,noWeather)==Screen::CollegeLogo,"turning the weather card off leaves the college card in the first slot");
@@ -131,5 +131,11 @@ int main(){
      HomeViewScreenSchedule w;check(w.update(activeAlert,0,false,none)==Screen::Warning&&w.update(activeAlert,60000,false,none)==Screen::Clock&&w.update(activeAlert,260000,false,none)==Screen::Warning,"the alert card stays in the rotation when every optional card is off");
      Runtime quiet;Settings off;off.minuteOfSilence=false;quiet.tick(0,false);check(quiet.configure(off)&&quiet.synchronize(uint64_t(nineUtc))&&quiet.frame(calendar).policy.screen!=Screen::Silence,"minute of silence can be turned off");
      Settings s;check(cardsOf(s).weather&&cardsOf(s).college&&s.minuteOfSilence,"all cards and the minute of silence are on by default");}
+    {// Boot splash in the runtime: first frame, alert override, timeout, and reduced motion.
+     Runtime fresh;fresh.tick(0,false);auto first=fresh.frame(calendar);
+     check(first.policy.screen==Screen::Boot&&first.bootLevel==0,"the first frame after power-on is the boot splash");
+     Settings quiet;quiet.reduceMotion=true;Runtime reduced;reduced.tick(0,false);check(reduced.configure(quiet)&&reduced.frame(calendar).policy.screen==Screen::Boot,"reduced motion still shows the splash");
+     Runtime late;late.tick(0,false);late.frame(calendar);late.tick(25000,false);check(late.frame(calendar).policy.screen!=Screen::Boot,"the splash gives way after 25 s without answers");
+     Runtime warned;warned.tick(0,false);Settings territory;territory.territory=12;check(warned.configure(territory)&&warned.restoreWarning(12)&&warned.frame(calendar).display.alert.warning&&warned.frame(calendar).policy.screen!=Screen::Boot,"a restored warning is never hidden by the splash");}
     std::cout<<checks<<" runtime checks passed\n";
 }

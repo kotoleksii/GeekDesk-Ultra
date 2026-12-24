@@ -44,7 +44,21 @@ public:
         valid_=true;
     }
 
+    // Start-up screen: the mark alone on the brand canvas, drawn at `level` (0..255) of its colour.
+    void boot(uint8_t level,bool night){
+        const Pixel bg=night?display::collegeNightNavy:display::collegeNavy;
+        if(!valid_||night_!=night){
+            r_.s_.fill(0,0,display::width,display::height,bg);
+            night_=night;valid_=true;shownLevel_=-1;
+        }
+        if(level==shownLevel_)return;
+        const Pixel gold=night?display::collegeNightGold:display::collegeGold;
+        r_.collegeLogoMark(display::bootMarkX,display::bootMarkY,display::bootMarkSide,DisplayRenderer::mix(gold,bg,level),bg);
+        shownLevel_=level;
+    }
+
 private:
+    int shownLevel_=-1;
     DisplayRenderer& r_;
     bool valid_=false,night_=false,lastWarning_=false,lastCurrent_=false,lastPreviouslyActive_=false;
     State lastState_=State::Unknown,lastKnown_=State::Unknown;
