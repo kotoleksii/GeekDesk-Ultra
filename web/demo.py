@@ -5,7 +5,7 @@ from pathlib import Path
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from http.cookies import SimpleCookie
 ROOT=Path(__file__).resolve().parents[1]
-SETTINGS=dict(city='Запоріжжя',latitude=47838000,longitude=35139000,territory=0,dayBrightness=80,nightBrightness=10,nightEnabled=True,nightStart=1320,nightEnd=420,rotate=False,reduceMotion=False,weatherCard=True,collegeCard=True,minuteOfSilence=True,rotationSeconds=30,face=0,nightFace=4,rotationSet=0)
+SETTINGS=dict(city='Запоріжжя',latitude=47838000,longitude=35139000,territory=0,dayBrightness=80,nightBrightness=10,nightEnabled=True,nightStart=1320,nightEnd=420,rotate=False,reduceMotion=False,weatherCard=True,collegeCard=False,minuteOfSilence=True,rotationSeconds=30,face=0,nightFace=4,rotationSet=0)
 REV=1; SESSIONS={}; FAILURES=[]
 ASSETS={'college-logo.png':'design/renders/college-logo.png','analog.png':'design/renders/analog-day.png','modular.png':'design/renders/modular-day.png','clock.png':'design/renders/clock-unknown.png','night.png':'design/renders/night-unknown.png','weather-day.png':'design/weather-renders/weather-day.png','alert.png':'design/alert-renders/alert.png','alert-yellow.png':'design/alert-renders/alert-yellow.png','alert-red.png':'design/alert-renders/alert-red.png'}
 LIMITS={'latitude':(-90000000,90000000),'longitude':(-180000000,180000000),'territory':(0,4095),'dayBrightness':(0,100),'nightBrightness':(0,100),'nightStart':(0,1439),'nightEnd':(0,1439),'rotationSeconds':(10,300),'face':(0,3),'nightFace':(0,4),'rotationSet':(0,1)}
