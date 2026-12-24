@@ -1,0 +1,40 @@
+name: Native tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  native-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Same version as lib_deps in platformio.ini, placed where the test script looks for it.
+      # Without it the LocalAdmin status payload test is skipped.
+      - name: Fetch ArduinoJson 6.21.5
+        uses: actions/checkout@v7
+        with:
+          repository: bblanchon/ArduinoJson
+          ref: 40ee05c065ce248192c47eb37af7a70a6935dfa6 # v6.21.5
+          path: .pio/libdeps/ultra_candidate/ArduinoJson
+          persist-credentials: false
+
+      - name: Install json-c
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libjson-c-dev pkg-config
+
+      - name: Run native tests
+        run: ./run-native-tests.sh
+
+      # Run even when the native tests fail, so one run reports both results.
+      - name: Run UBSan tests
+        if: ${{ !cancelled() }}
+        run: ./run-ubsan-tests.sh
