@@ -527,7 +527,8 @@ private:
         array.add(timing.totalMs);array.add(uint32_t(millis()-timing.sampledAtMs));
     }
 
-    bool parseJson(StaticJsonDocument<1024>& document) {
+    using PostDocument = StaticJsonDocument<localAdminPostDocumentCapacity>;
+    bool parseJson(PostDocument& document) {
         if (std::strcmp(request_.contentType, "application/json")) return false;
         const DeserializationError result = deserializeJson(document, request_.body, request_.bodyLength,
                                                             DeserializationOption::NestingLimit(4));
@@ -543,7 +544,9 @@ private:
     }
 
     bool parseSettings(JsonObjectConst object, Settings& result) const {
-        if (object.size() != 14) return false;
+        const size_t optionalPresent = !object["reduceMotion"].isNull() + !object["weatherCard"].isNull() +
+                                       !object["collegeCard"].isNull() + !object["minuteOfSilence"].isNull();
+        if (!localAdminSettingsShapeOk(object.size(), optionalPresent)) return false;
         JsonVariantConst city = object["city"];
         if (!city.is<const char*>()) return false;
         const JsonString cityValue = city.as<JsonString>();
@@ -626,7 +629,10 @@ private:
     struct PostResult { int status; const char* message; };
 
     __attribute__((noinline)) PostResult applyPost() {
-        StaticJsonDocument<1024> document;
+        // The document lives in the object, not on the 4 KB stack: a save writes a file from here and the
+        // board measured only 240 bytes of stack left with the page open.
+        PostDocument& document = postDocument_;
+        document.clear();
         SensitiveBytes wipeDocument(reinterpret_cast<char*>(&document), sizeof(document));
         if (!parseJson(document)) return {400, "Некоректний запит"};
         if (!csrf()) return {403, "Недійсний маркер запиту"};
@@ -652,6 +658,7 @@ private:
         return {200, nullptr};
     }
 
+    PostDocument postDocument_;
     Runtime& runtime_;
     SettingsController& settings_;
     LittleFsStateStore& storage_;
