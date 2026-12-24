@@ -12,7 +12,7 @@ struct Settings {
     uint16_t territory = 0; // Unconfigured, not clear.
     uint8_t dayBrightness = 80, nightBrightness = 10;
     bool nightEnabled = true, rotate = false;
-    bool weatherCard = true, collegeCard = true, minuteOfSilence = true; // optional rotation cards; alerts are never optional.
+    bool weatherCard = true, collegeCard = false, minuteOfSilence = true; // optional rotation cards; alerts are never optional.
     bool reduceMotion = false; // true: no pulse, no fade; persisted in flags bit 2.
     uint16_t nightStart = 1320, nightEnd = 420, rotationSeconds = 30;
     Face face = Face::Digital, nightFace = Face::Follow;
