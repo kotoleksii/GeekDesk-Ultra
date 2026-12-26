@@ -62,4 +62,11 @@ int main() {
         "frame-ancestors 'none'; base-uri 'none'\r\n\r\n",
         500, "Internal Server Error", "application/json; charset=utf-8", static_cast<unsigned long>(required));
     assert(headerBytes > 0 && static_cast<size_t>(headerBytes) < sizeof(headers));
+    // What the page posts (14 required + 4 optional switches) is accepted; older and malformed shapes behave as designed.
+    assert(geekdesk::localAdminSettingsShapeOk(18, 4));
+    assert(geekdesk::localAdminSettingsShapeOk(14, 0));
+    assert(geekdesk::localAdminSettingsShapeOk(16, 2));
+    assert(!geekdesk::localAdminSettingsShapeOk(15, 0));
+    assert(!geekdesk::localAdminSettingsShapeOk(19, 4));
+    assert(!geekdesk::localAdminSettingsShapeOk(13, 0));
 }
