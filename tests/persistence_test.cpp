@@ -75,6 +75,9 @@ int main() {
      check(persistent_state::encode(m,bytes,sizeof(bytes),n)&&persistent_state::decode(bytes,n,r)&&r.settings.reduceMotion&&sameSettings(m.settings,r.settings),"reduce motion persists");
      PersistentState d=source;d.settings.reduceMotion=false;size_t n2=0;uint8_t other[256];check(persistent_state::encode(d,other,sizeof(other),n2)&&persistent_state::decode(other,n2,r)&&!r.settings.reduceMotion,"reduce motion defaults to off");
      check(!sameSettings(m.settings,d.settings),"reduce motion is part of settings equality");}
+    {PersistentState m=source;m.settings.collegeCard=true;size_t n=0;PersistentState r;
+     check(persistent_state::encode(m,bytes,sizeof(bytes),n)&&persistent_state::decode(bytes,n,r)&&r.settings.collegeCard,"the college card switched on survives a restart");
+     m.settings.collegeCard=false;check(persistent_state::encode(m,bytes,sizeof(bytes),n)&&persistent_state::decode(bytes,n,r)&&!r.settings.collegeCard,"the college card switched off survives a restart");}
     {PersistentState m=source;m.settings.weatherCard=false;m.settings.collegeCard=false;m.settings.minuteOfSilence=false;size_t n=0;PersistentState r;
      check(persistent_state::encode(m,bytes,sizeof(bytes),n)&&persistent_state::decode(bytes,n,r)&&!r.settings.weatherCard&&!r.settings.collegeCard&&!r.settings.minuteOfSilence&&sameSettings(m.settings,r.settings),"card switches and minute of silence persist");
      PersistentState d=source;size_t n2=0;uint8_t other[256];check(persistent_state::encode(d,other,sizeof(other),n2)&&(other[persistent_state::headerSize+16]&0xfc)==0,"an untouched record leaves every new flag bit at zero");}

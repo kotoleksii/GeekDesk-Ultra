@@ -90,7 +90,7 @@ void draw(){
     const uint8_t level=motion::fadeInBrightness(now-screenChangedAt,f.policy.brightness,ramp);
     if(level!=lastBrightness){analogWrite(backlight,100-level);lastBrightness=level;}
     renderer->render(f.display,f.weather,runtime.settings().city,f.policy.screen,f.policy.nightTint,forecastHour,
-                     f.policy.allowAlertOverride);
+                     f.policy.allowAlertOverride,f.bootLevel);
     renderer->motion(f.display,f.policy.screen,f.policy.nightTint,now,motionOn);
 }
 // Foreground checkpoints only: never render or re-enter HTTP from a TLS callback.
@@ -404,8 +404,14 @@ void enterRecovery(){
 }
 #endif
 }
+// One line per start: the reason separates a power cycle from a crash or watchdog restart.
+static void logResetReason(){
+    const auto* info=ESP.getResetInfoPtr();
+    Serial.printf_P(PSTR("\nBoot: reset reason=%u (%s)\n"),info?unsigned(info->reason):0u,ESP.getResetReason().c_str());
+}
 void setup(){
     Serial.begin(115200);
+    logResetReason();
 #if GD_RECOVERY_PRIVATE && defined(GD_RECOVERY_UNIFIED) && GD_RECOVERY_UNIFIED
     const auto* reset=ESP.getResetInfoPtr();
     const auto real=ESP.getFlashChipRealSize(),configured=ESP.getFlashChipSize();
