@@ -97,8 +97,13 @@ class RecoveryTests(unittest.TestCase):
     def test_core_guard_order(self):
         main=(build.ROOT/'src/main.cpp').read_text()
         setup=main.split('void setup(){',1)[1].split('void loop(){',1)[0]
-        self.assertLess(setup.index('recoveryCore.beginHealth('),setup.index('if(!provision(true))'))
-        self.assertLess(setup.index('if(!hardwareApproved'),setup.index('startNormal(false)'))
+        # Check the unified and public startup paths independently.
+        unified=setup.split('#elif GD_RECOVERY_PRIVATE',1)[0]
+        self.assertLess(unified.index('recoveryCore.beginHealth('),unified.index('if(!provision())'))
+        self.assertLess(unified.index('==unified::Mode::Recovery'),unified.index('if(!provision())'))
+        self.assertIn('if(!provision()){enterRecovery();return;}',unified)
+        public=setup.split('#else',1)[1]
+        self.assertLess(public.index('if(!hardwareApproved'),public.index('startNormal(false)'))
         self.assertIn('recoveryActive=recoveryCore.begin(reset&&reset->reason==REASON_DEFAULT_RST);return;',setup)
         self.assertIn('Приватний Recovery-профіль заблоковано',setup)
         self.assertIn('if(!hardwareApproved||ESP.getFlashChipRealSize()!=4194304UL)',setup)

@@ -29,4 +29,6 @@ else
   ${CXX:-c++} -std=c++11 -Wall -Wextra -Werror -pedantic -isystem "$JSON_C_INCLUDEDIR" -Iinclude tests/weather_test.cpp -o "$TMP/weather_test" $JSON_C_LIBS
 fi
 "$TMP/weather_test" "${1:-}"
-python3 -m unittest tests/test_local_admin_secret_wiping.py tests/test_admin_page_contract.py
+python3 -m unittest tests/test_local_admin_secret_wiping.py tests/test_admin_page_contract.py tests/test_prepare_private_littlefs.py
+python3 tools/test_unified.py
+python3 tools/test_recovery_private.py

@@ -1,13 +1,21 @@
 #include "geekdesk/LocalAdminStatusPayload.h"
+#include "geekdesk/LocalAdminSettings.h"
+#include "geekdesk/SensitiveBytes.h"
 #include <ArduinoJson.h>
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
 
+struct TestSettingsStore : geekdesk::SettingsStore {
+    bool accept = false;
+    unsigned calls = 0;
+    bool commit(const geekdesk::Settings&, uint32_t) override { ++calls; return accept; }
+};
+
 template <typename Document>
 static void fillMaximumStatus(Document& document) {
     document["device"] = "GeekMagic SmallTV Ultra";
-    document["firmware"] = "Кандидат Stage 8C.37";
+    document["firmware"] = geekdesk::localAdminFirmwareLabel;
     document["wifi"] = true;
     document["wifiDisconnectsObserved"] = UINT32_MAX;
     document["wifiObservedStateSeconds"] = UINT32_MAX;
@@ -69,4 +77,51 @@ int main() {
     assert(!geekdesk::localAdminSettingsShapeOk(15, 0));
     assert(!geekdesk::localAdminSettingsShapeOk(19, 4));
     assert(!geekdesk::localAdminSettingsShapeOk(13, 0));
+
+    // A wiped document must remain usable for the next POST, including after invalid JSON.
+    StaticJsonDocument<geekdesk::localAdminPostDocumentCapacity> post;
+    for (unsigned attempt = 0; attempt < 4; ++attempt) {
+        assert(post.capacity() >= geekdesk::localAdminPostDocumentCapacity);
+        {
+            geekdesk::ResetSensitiveObject<decltype(post)> reset(post);
+            char valid[] = R"({"revision":1,"settings":{"city":"Test","latitude":1,"longitude":2,"territory":12,"dayBrightness":80,"nightBrightness":10,"nightEnabled":true,"rotate":false,"nightStart":1320,"nightEnd":420,"rotationSeconds":30,"face":0,"nightFace":4,"rotationSet":0,"reduceMotion":false,"weatherCard":true,"collegeCard":false,"minuteOfSilence":true}})";
+            char invalid[] = "{";
+            geekdesk::SensitiveBytes wipeValid(valid, sizeof(valid));
+            geekdesk::SensitiveBytes wipeInvalid(invalid, sizeof(invalid));
+            const auto result = attempt == 1 ? deserializeJson(post, invalid) : deserializeJson(post, valid);
+            if (attempt == 1) assert(result);
+            else {
+                assert(!result && !post.overflowed());
+                const JsonObjectConst settings = post["settings"].as<JsonObjectConst>();
+                assert(geekdesk::localAdminSettingsShapeOk(settings.size(), 4));
+                assert(settings["city"] == "Test");
+                geekdesk::SettingsController controller;
+                geekdesk::Settings candidate = controller.current();
+                assert(geekdesk::local_admin_settings::parse(settings, controller.current(), candidate));
+                assert(candidate.territory == 12 && candidate.latitude == 1 && candidate.longitude == 2);
+                assert(candidate.weatherCard && !candidate.collegeCard && candidate.minuteOfSilence);
+                TestSettingsStore store;
+                geekdesk::ChangeSet changes;
+                assert(controller.save(candidate, 1, store, changes) == geekdesk::SaveResult::StorageError);
+                assert(controller.revision() == 1 && store.calls == 1);
+                store.accept = true;
+                assert(controller.save(candidate, 1, store, changes) == geekdesk::SaveResult::Saved);
+                assert(controller.revision() == 2 && store.calls == 2);
+                assert(controller.save(candidate, 2, store, changes) == geekdesk::SaveResult::Unchanged);
+                assert(store.calls == 2);
+                JsonObject editable = post["settings"].as<JsonObject>();
+                editable["dayBrightness"] = 101;
+                assert(!geekdesk::local_admin_settings::parse(editable, controller.current(), candidate));
+                editable["dayBrightness"] = 80;
+                editable["reduceMotion"] = nullptr;
+                assert(!geekdesk::local_admin_settings::parse(editable, controller.current(), candidate));
+                editable.remove("reduceMotion");
+                candidate = controller.current();
+                assert(geekdesk::local_admin_settings::parse(editable, controller.current(), candidate));
+                assert(candidate.reduceMotion == controller.current().reduceMotion);
+            }
+        }
+        assert(post.isNull() && !post.overflowed());
+    }
+    std::puts("LocalAdmin JSON, repeated reset and settings save checks passed");
 }

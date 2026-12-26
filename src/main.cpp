@@ -35,7 +35,8 @@ WarningPersistence warningPersistence;
 bool warningWriteFailed=false;
 WifiDiagnostics wifiDiagnostics;
 RuntimeDiagnostics diagnostics;
-LocalAdmin localAdmin(runtime,settingsController,settingsStorage,wifiDiagnostics,diagnostics);
+bool serviceAdminForeground();
+LocalAdmin localAdmin(runtime,settingsController,settingsStorage,wifiDiagnostics,diagnostics,serviceAdminForeground);
 BearSSL::CertStore certs;
 BearSSL::Session alertTlsSession,weatherTlsSession;
 uint32_t alertSessionSavedAt=0,weatherSessionSavedAt=0;
@@ -103,6 +104,12 @@ void serviceForeground(bool forceDraw=false){
         diagnostics.maxDrawGapMs=maxDrawGap;
         lastDraw=now;draw();tick();
     }
+}
+// Called only between completed TLS operations. Never starts network work.
+bool serviceAdminForeground(){
+    serviceForeground();
+    const bool alertReady=certReady&&token[0]&&runtime.hasAlertRegion()&&runtime.time().valid&&WiFi.status()==WL_CONNECTED;
+    return !alertReady||runtime.alertDueIn()>0;
 }
 void recordDuration(uint32_t started,uint32_t& maximum,uint32_t& diagnosticMaximum){
     const uint32_t elapsed=millis()-started;

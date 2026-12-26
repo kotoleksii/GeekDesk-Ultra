@@ -34,7 +34,7 @@ public:
 
     const PersistentState& state() const { return state_; }
     StorageStatus status() const { return status_; }
-    bool writeUncertain() const { return writeUncertain_; }
+    bool writeUncertain() const override { return writeUncertain_; }
     bool recovered() const { return status_ == StorageStatus::Recovered || status_ == StorageStatus::Corrupt; }
 
     bool commit(const Settings& settings, uint32_t revision) override {

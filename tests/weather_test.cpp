@@ -158,7 +158,10 @@ int main(int argc,char** argv){const char* dir=argc>1&&argv[1][0]?argv[1]:nullpt
      target.writes=0;boot.render(face,sampleFace,"Запоріжжя",Screen::Boot,false,localHour,false,255);check(target.writes==0,"an unchanged boot frame writes nothing");
      boot.render(face,sampleFace,"Запоріжжя",Screen::Boot,false,localHour,false,128);check(goldPixels()==0,"a dimmer level blends the mark towards the canvas");
      auto warning=face;warning.alert={State::Active,true,true,true,State::Active,ThreatLevel::Red};boot.render(warning,sampleFace,"Запоріжжя",Screen::Boot,false,localHour,false,255);
-     check(target.pixels[100*240]==display::black,"an alert replaces the boot splash on the same frame");}
+     HostSurface reference;ScreenRenderer clearBoot(reference);clearBoot.render(face,sampleFace,"Запоріжжя",Screen::Boot,false,localHour,false,255);
+     check(target.pixels==reference.pixels,"boot mark remains visible during a standing warning");
+     boot.render(warning,sampleFace,"Запоріжжя",Screen::Warning,false,localHour);
+     check(target.pixels[100*240]==display::black,"warning renders after leaving the boot splash");}
     for(auto kind:{Screen::Analog,Screen::Modular})for(bool tint:{false,true}){
         HostSurface target;ScreenRenderer faces(target);faces.render(face,sampleFace,"Запоріжжя",kind,tint,localHour);unsigned faceMark=0;const Pixel markColor=tint?display::collegeNightGold:display::collegeGold;for(int y=0;y<40;++y)for(int x=0;x<40;++x)faceMark+=target.pixels[y*240+x]==markColor;check(faceMark>=20,"additional clock face carries the college mark");
         target.save(dir,kind==Screen::Analog?(tint?"analog-night.ppm":"analog-day.ppm"):(tint?"modular-night.ppm":"modular-day.ppm"));

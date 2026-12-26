@@ -7,12 +7,15 @@ hand, so add new deep paths here and confirm the result with stackFreeMin on the
 import re
 import subprocess
 import sys
+import os
+from pathlib import Path
 
 LOOP_STACK = 4096
 # Interrupt frames also land on this stack.
 RESERVE = 600
 LOOP = ("loop_wrapper()", "loop")
 ADMIN = LOOP + ("geekdesk::LocalAdmin::handle()", "geekdesk::LocalAdmin::dispatch(")
+ADMIN_HANDLE = LOOP + ("geekdesk::LocalAdmin::handle()",)
 JSON = ("geekdesk::LocalAdmin::sendJson(",)
 FORMAT = ("sniprintf", "_svfiprintf_r", "_printf_i", "_printf_common")
 TLS_WRITE = ("geekdesk::LocalAdmin::writeAll(", "BearSSL::WiFiClientSecureCtx::_write(", "BearSSL::WiFiClientSecureCtx::_run_until(",
@@ -28,14 +31,22 @@ DRAW = ("(anonymous namespace)::serviceForeground(", "(anonymous namespace)::dra
         "geekdesk::DisplayRenderer::render(", "geekdesk::DisplayRenderer::weather(", "geekdesk::DisplayRenderer::centered(",
         "_ZN8geekdesk15DisplayRenderer5glyph", "geekdesk::DisplayRenderer::shade(", "geekdesk::TftSurface::span(",
         "TFT_eSPI::pushImage(int, int, int, int, unsigned short*)", "TFT_eSPI::pushPixels(", "TFT_eSPI::pushSwapBytePixels(")
+ADMIN_DRAW = ("geekdesk::LocalAdmin::checkpoint()", "(anonymous namespace)::serviceAdminForeground()") + DRAW
 PATHS = {
     "status headers, formatting": STATUS + HEADERS + FORMAT,
     "status headers, sending": STATUS + HEADERS + TLS_WRITE,
     "status body, sending": STATUS + BODY + TLS_WRITE,
     "settings headers after POST": SETTINGS + HEADERS + FORMAT,
     "settings save to flash": ADMIN + ("geekdesk::LocalAdmin::handlePost(", "geekdesk::LocalAdmin::applyPost(",
+                                       "geekdesk::LocalAdmin::saveSettings(", "geekdesk::SettingsController::save(",
                                        "geekdesk::LittleFsStateStore::commit(", "geekdesk::LittleFsStateStore::writeNext(",
                                        "lfs_rename", "lfs_dir_commitcrc"),
+    "settings readback": ADMIN + ("geekdesk::LocalAdmin::handlePost(", "geekdesk::LocalAdmin::applyPost(",
+                                  "geekdesk::LocalAdmin::saveSettings(", "geekdesk::SettingsController::save(",
+                                  "geekdesk::LittleFsStateStore::commit(", "geekdesk::LittleFsStateStore::writeNext(",
+                                  "geekdesk::LittleFsStateStore::read("),
+    "redraw while reading admin": ADMIN_HANDLE + ("geekdesk::LocalAdmin::readRequest(", "geekdesk::LocalAdmin::readLine(") + ADMIN_DRAW,
+    "redraw while serving static file": ADMIN + ("geekdesk::LocalAdmin::sendStatic(",) + ADMIN_DRAW,
     "redraw during alert request": LOOP + ("(anonymous namespace)::alertRequest(", "(anonymous namespace)::fetch(") + DRAW,
     "redraw during weather request": LOOP + ("(anonymous namespace)::weatherRequest(", "(anonymous namespace)::fetch(") + DRAW,
     "alert TLS handshake": LOOP + CONNECT,
@@ -91,9 +102,19 @@ def main(objdump, elf):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        sys.exit("usage: check_stack.py OBJDUMP ELF")
+    if len(sys.argv) == 1:
+        root = Path(__file__).resolve().parents[1]
+        local_core = root / ".pio/platformio-core"
+        core = Path(os.environ.get("PLATFORMIO_CORE_DIR", local_core if local_core.is_dir() else Path.home() / ".platformio"))
+        objdump = core / "packages/toolchain-xtensa/bin/xtensa-lx106-elf-objdump"
+        elf = root / ".pio/build/ultra_candidate/firmware.elf"
+        if not objdump.is_file() or not elf.is_file():
+            sys.exit("BLOCKED: build the candidate and install the Xtensa toolchain first.")
+    elif len(sys.argv) == 3:
+        objdump, elf = sys.argv[1:]
+    else:
+        sys.exit("usage: check_stack.py [OBJDUMP ELF]")
     try:
-        sys.exit(main(sys.argv[1], sys.argv[2]))
-    except ValueError as error:
+        sys.exit(main(str(objdump), str(elf)))
+    except (ValueError, OSError, subprocess.CalledProcessError) as error:
         sys.exit(f"BLOCKED: {error}")

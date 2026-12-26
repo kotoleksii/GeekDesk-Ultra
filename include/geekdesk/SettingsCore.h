@@ -45,6 +45,7 @@ public:
     virtual ~SettingsStore() {}
     // Implement atomic persistence before acknowledging a commit.
     virtual bool commit(const Settings&,uint32_t)=0;
+    virtual bool writeUncertain() const {return false;}
 };
 class SettingsController {
 public:
@@ -54,7 +55,9 @@ public:
     SaveResult save(const Settings& s,uint32_t expected,SettingsStore& store,ChangeSet& changes){
         changes=ChangeSet();if(expected!=revision_||revision_==UINT32_MAX)return SaveResult::Conflict;
         if(!validSettings(s))return SaveResult::Invalid;
-        if(sameSettings(s,value_))return SaveResult::Unchanged;
+        // A failed readback may have left a newer record on disk. Rewrite even
+        // an unchanged value to reconcile the inactive slot before acknowledging it.
+        if(sameSettings(s,value_)&&!store.writeUncertain())return SaveResult::Unchanged;
         if(!store.commit(s,revision_+1))return SaveResult::StorageError;
         changes.weather=std::strcmp(s.city,value_.city)||s.latitude!=value_.latitude||s.longitude!=value_.longitude;
         changes.alert=s.territory!=value_.territory;
