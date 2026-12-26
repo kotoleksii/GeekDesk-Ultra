@@ -31,8 +31,10 @@ class UnifiedTests(unittest.TestCase):
         self.assertEqual(pipeline.pipeline(self.root,self.root,'pio','openssl',unified=True)['build_gate'],'BLOCKED_LOCAL_ERROR')
     def test_gate_order(self):
         main=(build.ROOT/'src/main.cpp').read_text();setup=main.split('void setup(){',1)[1].split('void loop(){',1)[0]
-        self.assertLess(setup.index('recoveryCore.beginHealth'),setup.index('if(!provision(true))'))
-        self.assertLess(setup.index('==unified::Mode::Recovery'),setup.index('if(!provision(true))'))
+        # The unified profile now provisions without a boolean argument.
+        self.assertLess(setup.index('recoveryCore.beginHealth'),setup.index('if(!provision())'))
+        self.assertLess(setup.index('==unified::Mode::Recovery'),setup.index('if(!provision())'))
+        self.assertIn('if(!provision()){enterRecovery();return;}',setup)
         self.assertIn('if(state==unified::Connection::Recovery)enterRecovery()',main)
         self.assertIn('else if(state==unified::Connection::Normal){normalPending=false;startNormal(true);}',main)
         self.assertIn('-DGD_VERIFIED_HARDWARE=0',(build.ROOT/'platformio.ini').read_text())

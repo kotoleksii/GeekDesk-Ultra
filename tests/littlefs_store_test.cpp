@@ -90,6 +90,22 @@ int main() {
     LittleFsStateStore repaired;
     check(repaired.begin() && repaired.status() == StorageStatus::Healthy && !repaired.state().warning, "reconciled slots recover correctly");
 
+    // An unchanged retry must replace a possibly newer, unconfirmed settings record.
+    LittleFS.clear(); LittleFsStateStore uncertain; SettingsController controller; ChangeSet changes;
+    check(uncertain.begin(), "settings reconciliation fixture initialized");
+    Settings changed = controller.current(); changed.dayBrightness = 60;
+    LittleFS.failNextRead();
+    check(controller.save(changed, 1, uncertain, changes) == SaveResult::StorageError && uncertain.writeUncertain(),
+          "failed settings write is reported as uncertain");
+    LittleFsStateStore unconfirmed;
+    check(unconfirmed.begin() && sameSettings(unconfirmed.state().settings, changed),
+          "failed readback can leave the new record on disk");
+    check(controller.save(controller.current(), 1, uncertain, changes) == SaveResult::Saved && !uncertain.writeUncertain(),
+          "unchanged retry rewrites the uncertain slot");
+    LittleFsStateStore settingsReopened;
+    check(settingsReopened.begin() && settingsReopened.state().revision == 2 &&
+          sameSettings(settingsReopened.state().settings, controller.current()), "reconciled settings survive restart");
+
     // A valid record in the wrong slot is not a safe overwrite target.
     LittleFS.clear();
     PersistentState wrong; wrong.sequence = 2;

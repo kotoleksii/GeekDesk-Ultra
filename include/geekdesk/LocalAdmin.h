@@ -5,6 +5,7 @@
 #include "Diagnostics.h"
 #include "DiagnosticsPage.h"
 #include "LocalAdminStatusPayload.h"
+#include "LocalAdminSettings.h"
 #include "SensitiveBytes.h"
 #include "WifiDiagnostics.h"
 #include <Arduino.h>
@@ -39,9 +40,14 @@ public:
         TlsVersion = 6
     };
     static constexpr uint32_t maximumTransactionMs = 5000;
+    static constexpr uint16_t httpsPort = 443;
+    static constexpr uint32_t minimumFreeHeap = 14880, minimumFreeBlock = 6000;
+    // Browsers open several parallel connections; every queued one holds heap that alert polls need.
+    static constexpr uint8_t pendingConnectionLimit = 1;
     LocalAdmin(Runtime& runtime, SettingsController& settings, LittleFsStateStore& storage, const WifiDiagnostics& wifi,
-               const RuntimeDiagnostics& diagnostics)
-        : runtime_(runtime), settings_(settings), storage_(storage), wifi_(wifi), diagnostics_(diagnostics), server_(443), serverSessions_(1) {}
+               const RuntimeDiagnostics& diagnostics, bool (*foreground)())
+        : runtime_(runtime), settings_(settings), storage_(storage), wifi_(wifi), diagnostics_(diagnostics),
+          foreground_(foreground), server_(httpsPort), serverSessions_(1) {}
 
     bool begin() {
         startError_ = StartError::None;
@@ -57,7 +63,7 @@ public:
             return false;
         }
         if (serverSessions_.size()) server_.setCache(&serverSessions_);
-        server_.begin();
+        server_.begin(httpsPort, pendingConnectionLimit);
         active_ = true;
         return true;
     }
@@ -67,10 +73,16 @@ public:
 
     void handle() {
         // TLS record buffers come from the shared static arena; see patch_esp8266_core.py.
-        if (!active_ || WiFi.status() != WL_CONNECTED || ESP.getFreeHeap() < 14880 ||
-            ESP.getMaxFreeBlockSize() < 6000 || !server_.hasClient()) return;
+        if (!active_ || WiFi.status() != WL_CONNECTED || !server_.hasClient()) return;
+        if (ESP.getFreeHeap() < minimumFreeHeap || ESP.getMaxFreeBlockSize() < minimumFreeBlock) {
+            // Leaving the connection queued keeps its heap pinned and starves the alert polls.
+            WiFiClient waiting = static_cast<WiFiServer&>(server_).accept();
+            waiting.stop(1);
+            return;
+        }
         const uint32_t transactionStarted=millis();
         transactionDeadline_ = millis() + maximumTransactionMs;
+        lastCheckpoint_ = transactionStarted;
         // Keep certificate and key allocations only for the accepted TLS transaction.
         if (!loadTlsCredentials()) {
             WiFiClient pending = static_cast<WiFiServer&>(server_).accept();
@@ -80,8 +92,22 @@ public:
         }
         setServerCertificate();
         CredentialLease credentials(*this);
+        const uint32_t handshakeBudget = remainingMs();
+        if (!handshakeBudget) {
+            WiFiClient pending = static_cast<WiFiServer&>(server_).accept();
+            pending.stop(1);
+            return;
+        }
+        // Credential parsing is part of the same transaction budget as the handshake.
+        server_.setSecureTimeout(handshakeBudget);
         BearSSL::WiFiClientSecure client = server_.accept();
-        if (!client) return;
+        const uint32_t acceptedAt = millis();
+        if (!client) {
+            if (acceptedAt - transactionStarted >= 1000)
+                Serial.printf_P(PSTR("LocalAdmin timing: accept=%lu ms total=%lu ms\n"),
+                    static_cast<unsigned long>(acceptedAt-transactionStarted), static_cast<unsigned long>(acceptedAt-transactionStarted));
+            return;
+        }
         client.setTimeout(1000);
         client.setNoDelay(true);
         // The server applies its absolute handshake deadline before constructing this client.
@@ -100,13 +126,26 @@ public:
                 Serial.printf_P(PSTR("LocalAdmin POST settings: request rejected after %lu ms\n"),static_cast<unsigned long>(millis()-requestStarted));
             client.clearRequestTimeout(); client.stop(1); return;
         }
+        // Check for a due alert before dispatching a request after the handshake/read.
+        if (foreground_ && !foreground_()) { client.clearRequestTimeout(); client.stop(1); return; }
         const bool settingsPost=!std::strcmp(request_.method,"POST")&&!std::strcmp(request_.path,"/api/settings");
+        if (settingsPost) {
+            saveMemory_ = SaveMemory{};
+            saveMemory_.stackBefore = ESP.getFreeContStack();
+            saveMemory_.heapBefore = ESP.getFreeHeap();
+            saveMemory_.blockBefore = ESP.getMaxFreeBlockSize();
+        }
         responseStatus_=0;responseBytes_=0;responseWriteComplete_=true;
         const uint32_t dispatchStarted=millis();
         dispatch(client);
         if(settingsPost)Serial.printf_P(PSTR("LocalAdmin POST settings response: status=%u bytes=%lu complete=%u dispatch=%lu ms\n"),
             unsigned(responseStatus_),static_cast<unsigned long>(responseBytes_),unsigned(responseWriteComplete_),
             static_cast<unsigned long>(millis()-dispatchStarted));
+        if (settingsPost && saveMemory_.sampled)
+            Serial.printf_P(PSTR("LocalAdmin save memory: stackMin=%u/%u/%u/%u heap=%u/%u block=%u/%u\n"),
+                unsigned(saveMemory_.stackBefore), unsigned(saveMemory_.stackAtSave), unsigned(saveMemory_.stackAfterSave),
+                unsigned(ESP.getFreeContStack()), unsigned(saveMemory_.heapBefore), unsigned(ESP.getFreeHeap()),
+                unsigned(saveMemory_.blockBefore), unsigned(ESP.getMaxFreeBlockSize()));
         uint32_t wait = remainingMs();
         if (wait > 1000) wait = 1000;
         client.clearRequestTimeout();
@@ -115,8 +154,16 @@ public:
         // stop() performs its own bounded flush; a separate flush here doubles ACK wait time.
         const uint32_t closeStarted=millis();
         client.stop(closeBudget);
+        const uint32_t finishedAt = millis();
         if(settingsPost)Serial.printf_P(PSTR("LocalAdmin POST settings close: %lu ms total=%lu ms\n"),
             static_cast<unsigned long>(millis()-closeStarted),static_cast<unsigned long>(millis()-transactionStarted));
+        if (finishedAt - transactionStarted >= 1000)
+            Serial.printf_P(PSTR("LocalAdmin timing: accept=%lu ms read=%lu ms dispatch=%lu ms close=%lu ms total=%lu ms\n"),
+                static_cast<unsigned long>(acceptedAt-transactionStarted),
+                static_cast<unsigned long>(dispatchStarted-requestStarted),
+                static_cast<unsigned long>(closeStarted-dispatchStarted),
+                static_cast<unsigned long>(finishedAt-closeStarted),
+                static_cast<unsigned long>(finishedAt-transactionStarted));
     }
 
 private:
@@ -210,6 +257,14 @@ private:
     }
 
     static bool expired(uint32_t deadline, uint32_t now) { return int32_t(now - deadline) >= 0; }
+    bool checkpoint() {
+        const uint32_t now = millis();
+        if (foreground_ && uint32_t(now - lastCheckpoint_) >= 100) {
+            lastCheckpoint_ = now;
+            return foreground_();
+        }
+        return true;
+    }
     uint32_t remainingMs() const {
         const int32_t remaining = int32_t(transactionDeadline_ - millis());
         return remaining > 0 ? uint32_t(remaining) : 0;
@@ -218,6 +273,7 @@ private:
     bool readLine(BearSSL::WiFiClientSecure& client, char* output, size_t capacity, uint32_t deadline, size_t& total) {
         size_t used = 0;
         while (!expired(deadline, millis())) {
+            if (!checkpoint()) return false;
             if (client.available() > 0) {
                 const int value = client.read();
                 if (value < 0) return false;
@@ -285,6 +341,7 @@ private:
         if (std::strcmp(request_.method, "POST") || !request_.hasContentLength || !request_.bodyLength) return false;
         size_t read = 0;
         while (read < request_.bodyLength && !expired(deadline, millis())) {
+            if (!checkpoint()) return false;
             const int available = client.available();
             if (available > 0) {
                 const size_t remaining = request_.bodyLength - read;
@@ -387,6 +444,7 @@ private:
         uint8_t chunk[192];
         size_t sent = 0;
         while (sent < length && !expired(transactionDeadline_, millis())) {
+            if (!checkpoint()) { responseWriteComplete_ = false; return; }
             size_t count = length - sent;
             if (count > sizeof(chunk)) count = sizeof(chunk);
             memcpy_P(chunk, body + sent, count);
@@ -450,6 +508,8 @@ private:
         uint8_t chunk[256];
         const uint32_t deadline = millis() + 5000;
         while (file.available() && !expired(deadline, millis()) && !expired(transactionDeadline_, millis())) {
+            // Render only between completed writes, outside the TLS implementation.
+            if (!checkpoint()) { responseWriteComplete_ = false; break; }
             const int n = file.read(chunk, sizeof(chunk));
             if (n <= 0 || !writeAll(client, chunk, size_t(n))) break;
             if (expired(transactionDeadline_, millis())) break;
@@ -460,7 +520,7 @@ private:
 
     __attribute__((noinline)) void sendSettings(BearSSL::WiFiClientSecure& client, int status) {
         StaticJsonDocument<512> document;
-        SensitiveBytes wipeDocument(reinterpret_cast<char*>(&document), sizeof(document));
+        ResetSensitiveObject<StaticJsonDocument<512>> wipeDocument(document);
         JsonObject value = document.createNestedObject("settings");
         const Settings& settings = settings_.current();
         value["city"] = settings.city; value["latitude"] = settings.latitude; value["longitude"] = settings.longitude;
@@ -488,7 +548,7 @@ private:
         const ClockReading time = runtime_.time();
         const View alert = runtime_.alertView();
         document["device"] = "GeekMagic SmallTV Ultra";
-        document["firmware"] = "Кандидат Stage 8C.37";
+        document["firmware"] = localAdminFirmwareLabel;
         const bool online = WiFi.status() == WL_CONNECTED;
         document["wifi"] = online;
         document["wifiDisconnectsObserved"] = wifi_.disconnects();
@@ -527,69 +587,12 @@ private:
         array.add(timing.totalMs);array.add(uint32_t(millis()-timing.sampledAtMs));
     }
 
-    bool parseJson(StaticJsonDocument<1024>& document) {
+    using PostDocument = StaticJsonDocument<localAdminPostDocumentCapacity>;
+    bool parseJson(PostDocument& document) {
         if (std::strcmp(request_.contentType, "application/json")) return false;
         const DeserializationError result = deserializeJson(document, request_.body, request_.bodyLength,
                                                             DeserializationOption::NestingLimit(4));
         return !result && document.is<JsonObjectConst>();
-    }
-
-    bool integer(JsonVariantConst value, int32_t minimum, int32_t maximum, int32_t& result) const {
-        if (!value.is<int32_t>()) return false;
-        const int64_t number = value.as<int64_t>();
-        if (number < minimum || number > maximum) return false;
-        result = int32_t(number);
-        return true;
-    }
-
-    bool parseSettings(JsonObjectConst object, Settings& result) const {
-        if (object.size() != 14) return false;
-        JsonVariantConst city = object["city"];
-        if (!city.is<const char*>()) return false;
-        const JsonString cityValue = city.as<JsonString>();
-        if (!cityValue || !cityValue.size() || cityValue.size() >= sizeof(result.city) ||
-            std::memchr(cityValue.c_str(), 0, cityValue.size())) return false;
-        std::memcpy(result.city, cityValue.c_str(), cityValue.size()); result.city[cityValue.size()] = 0;
-
-        int32_t n = 0;
-        if (!integer(object["latitude"], -90000000, 90000000, n)) return false;
-        result.latitude = n;
-        if (!integer(object["longitude"], -180000000, 180000000, n)) return false;
-        result.longitude = n;
-        if (!integer(object["territory"], 0, 65535, n)) return false;
-        result.territory = uint16_t(n);
-        if (!integer(object["dayBrightness"], 0, 100, n)) return false;
-        result.dayBrightness = uint8_t(n);
-        if (!integer(object["nightBrightness"], 0, 100, n)) return false;
-        result.nightBrightness = uint8_t(n);
-        if (!object["nightEnabled"].is<bool>() || !object["rotate"].is<bool>()) return false;
-        result.nightEnabled = object["nightEnabled"].as<bool>(); result.rotate = object["rotate"].as<bool>();
-        if (!integer(object["nightStart"], 0, 1439, n)) return false;
-        result.nightStart = uint16_t(n);
-        if (!integer(object["nightEnd"], 0, 1439, n)) return false;
-        result.nightEnd = uint16_t(n);
-        if (!integer(object["rotationSeconds"], 10, 300, n)) return false;
-        result.rotationSeconds = uint16_t(n);
-        if (!integer(object["face"], 0, 3, n)) return false;
-        result.face = static_cast<Face>(n);
-        if (!integer(object["nightFace"], 0, 4, n)) return false;
-        result.nightFace = static_cast<Face>(n);
-        if (!integer(object["rotationSet"], 0, 1, n)) return false;
-        result.rotationSet = uint8_t(n);
-        // Optional switches: an older page keeps the current choice instead of resetting it.
-        const Settings& current = settings_.current();
-        if (!optionalBool(object["reduceMotion"], current.reduceMotion, result.reduceMotion) ||
-            !optionalBool(object["weatherCard"], current.weatherCard, result.weatherCard) ||
-            !optionalBool(object["collegeCard"], current.collegeCard, result.collegeCard) ||
-            !optionalBool(object["minuteOfSilence"], current.minuteOfSilence, result.minuteOfSilence)) return false;
-        return validSettings(result);
-    }
-
-    static bool optionalBool(JsonVariantConst value, bool fallback, bool& out) {
-        if (value.isNull()) { out = fallback; return true; }
-        if (!value.is<bool>()) return false;
-        out = value.as<bool>();
-        return true;
     }
 
     void dispatch(BearSSL::WiFiClientSecure& client) {
@@ -613,11 +616,11 @@ private:
         return handlePost(client);
     }
 
-    // A separate frame keeps the 1 KB request document off the stack while serving GET.
+    // Keep POST processing separate from the response and GET paths.
     __attribute__((noinline)) void handlePost(BearSSL::WiFiClientSecure& client) {
         if (!sameOrigin() || std::strcmp(request_.contentType, "application/json")) return error(client, 403, "Недозволене джерело запиту");
 
-        // applyPost() releases its 1 KB document before the response needs the stack.
+        // applyPost() clears the shared document before sending the response.
         const PostResult result = applyPost();
         if (result.status != 200) return error(client, result.status, result.message);
         sendSettings(client, 200);
@@ -626,8 +629,11 @@ private:
     struct PostResult { int status; const char* message; };
 
     __attribute__((noinline)) PostResult applyPost() {
-        StaticJsonDocument<1024> document;
-        SensitiveBytes wipeDocument(reinterpret_cast<char*>(&document), sizeof(document));
+        // The document lives in the object, not on the 4 KB stack: a save writes a file from here and the
+        // board measured only 240 bytes of stack left with the page open.
+        PostDocument& document = postDocument_;
+        document.clear();
+        ResetSensitiveObject<PostDocument> wipeDocument(document);
         if (!parseJson(document)) return {400, "Некоректний запит"};
         if (!csrf()) return {403, "Недійсний маркер запиту"};
         if (std::strcmp(request_.path, "/api/settings")) return {404, "Не знайдено"};
@@ -640,9 +646,12 @@ private:
             return {409, "Налаштування змінилися. Оновіть сторінку."};
         JsonObjectConst object = document["settings"].as<JsonObjectConst>();
         Settings candidate = settings_.current();
-        if (!parseSettings(object, candidate)) return {400, "Перевірте параметри та територію."};
+        if (!local_admin_settings::parse(object, settings_.current(), candidate)) return {400, "Перевірте параметри та територію."};
         ChangeSet changes;
+        saveMemory_.stackAtSave = ESP.getFreeContStack();
         const SaveResult result = settings_.save(candidate, settings_.revision(), storage_, changes);
+        saveMemory_.stackAfterSave = ESP.getFreeContStack();
+        saveMemory_.sampled = true;
         if (result == SaveResult::Conflict) return {409, "Налаштування змінилися. Оновіть сторінку."};
         if (result == SaveResult::Invalid) return {400, "Перевірте параметри та територію."};
         if (result == SaveResult::StorageError) return {500, "Не вдалося зберегти налаштування."};
@@ -652,11 +661,18 @@ private:
         return {200, nullptr};
     }
 
+    struct SaveMemory {
+        uint32_t stackBefore=0, stackAtSave=0, stackAfterSave=0, heapBefore=0, blockBefore=0;
+        bool sampled=false;
+    };
+    SaveMemory saveMemory_{};
+    PostDocument postDocument_;
     Runtime& runtime_;
     SettingsController& settings_;
     LittleFsStateStore& storage_;
     const WifiDiagnostics& wifi_;
     const RuntimeDiagnostics& diagnostics_;
+    bool (*foreground_)();
     BearSSL::WiFiServerSecure server_;
     BearSSL::ServerSessions serverSessions_;
     BearSSL::X509List* chain_ = nullptr;
@@ -664,6 +680,7 @@ private:
     Request request_{};
     char csrfToken_[33]{};
     uint32_t transactionDeadline_ = 0;
+    uint32_t lastCheckpoint_ = 0;
     uint32_t responseBytes_=0;
     uint16_t responseStatus_=0;
     bool responseWriteComplete_=true;

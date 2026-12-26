@@ -7,6 +7,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "include/geekdesk/LocalAdmin.h").read_text(encoding="utf-8")
 MAIN_SOURCE = (ROOT / "src/main.cpp").read_text(encoding="utf-8")
 PAGE = (ROOT / "web/index.html").read_text(encoding="utf-8")
+SENSITIVE = (ROOT / "include/geekdesk/SensitiveBytes.h").read_text(encoding="utf-8")
 
 
 def method_source(name):
@@ -16,6 +17,19 @@ def method_source(name):
     start = match.end() - 1
     end = SOURCE.index("\n    }", start)
     return SOURCE[start:end]
+
+
+class LocalAdminMemoryTests(unittest.TestCase):
+    def test_pending_connections_are_limited_to_one(self):
+        self.assertIn("pendingConnectionLimit = 1;", SOURCE)
+        self.assertIn("server_.begin(httpsPort, pendingConnectionLimit);", method_source("begin"))
+
+    def test_low_memory_closes_the_waiting_connection(self):
+        handle = method_source("handle")
+        low = handle.index("ESP.getFreeHeap() < minimumFreeHeap")
+        end = handle.index("loadTlsCredentials()")
+        self.assertLess(low, end)
+        self.assertIn("waiting.stop(1);", handle[low:end])
 
 
 class LocalAdminSecurityTests(unittest.TestCase):
@@ -47,7 +61,10 @@ class LocalAdminSecurityTests(unittest.TestCase):
     def test_response_buffers_are_wiped(self):
         self.assertIn("SensitiveBytes wipeOutput(output, sizeof(output));", method_source("headers"))
         self.assertIn("~JsonChunks() { SensitiveBytes wipe(buffer_, sizeof(buffer_)); }", SOURCE)
-        self.assertIn("SensitiveBytes wipeDocument(reinterpret_cast<char*>(&document), sizeof(document));", method_source("sendSettings"))
+        self.assertIn("ResetSensitiveObject<StaticJsonDocument<512>> wipeDocument(document);", method_source("sendSettings"))
+        self.assertIn("ResetSensitiveObject<PostDocument> wipeDocument(document);", method_source("applyPost"))
+        self.assertIn("SensitiveBytes wipe(&object_, sizeof(object_));", SENSITIVE)
+        self.assertIn("::new (static_cast<void*>(&object_)) T();", SENSITIVE)
 
     def test_large_response_buffers_do_not_share_a_stack_frame(self):
         self.assertNotIn("StaticJsonDocument", method_source("dispatch"))
@@ -92,6 +109,15 @@ class LocalAdminSecurityTests(unittest.TestCase):
         self.assertIn("CredentialLease credentials(*this);", handle)
         self.assertIn("BearSSL::WiFiClientSecure client = server_.accept();", handle)
         self.assertLess(handle.index("CredentialLease credentials(*this);"), handle.index("BearSSL::WiFiClientSecure client = server_.accept();"))
+
+    def test_admin_yields_between_tls_operations(self):
+        handle = method_source("handle")
+        self.assertIn("server_.setSecureTimeout(handshakeBudget);", handle)
+        self.assertLess(handle.index("foreground_ && !foreground_()"), handle.index("dispatch(client);"))
+        self.assertIn("checkpoint()", method_source("readLine"))
+        self.assertIn("checkpoint()", method_source("readRequest"))
+        self.assertIn("checkpoint()", method_source("sendStatic"))
+        self.assertNotIn("checkpoint()", method_source("writeAll"))
 
 
 if __name__ == "__main__":
