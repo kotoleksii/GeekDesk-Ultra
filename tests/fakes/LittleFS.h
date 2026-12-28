@@ -45,8 +45,9 @@ public:
         return File();
     }
 
-    void clear() { files_.clear(); writeLimit_ = static_cast<size_t>(-1); }
+    void clear() { files_.clear(); writeLimit_ = static_cast<size_t>(-1); failRead_ = false; }
     void limitNextWrite(size_t length) { writeLimit_ = length; }
+    void failNextRead() { failRead_ = true; }
     void corrupt(const char* path, size_t offset) {
         auto it = files_.find(path);
         if (it != files_.end() && offset < it->second.size()) it->second[offset] ^= 0x80;
@@ -56,6 +57,7 @@ private:
     friend class File;
     std::map<std::string, std::vector<uint8_t>> files_;
     size_t writeLimit_ = static_cast<size_t>(-1);
+    bool failRead_ = false;
 };
 
 inline File::File(FakeLittleFS* owner, std::string path, bool writable)
@@ -69,6 +71,7 @@ inline size_t File::size() const {
 
 inline size_t File::read(uint8_t* output, size_t length) {
     if (!owner_ || !open_ || writable_) return 0;
+    if (owner_->failRead_) { owner_->failRead_ = false; return 0; }
     auto it = owner_->files_.find(path_);
     if (it == owner_->files_.end() || position_ >= it->second.size()) return 0;
     const size_t count = std::min(length, it->second.size() - position_);

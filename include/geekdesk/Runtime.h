@@ -3,11 +3,14 @@
 #include "AlertsInUa.h"
 #include "SettingsCore.h"
 #include "WeatherRenderer.h"
+#include "BootSplash.h"
+#include "Motion.h"
 namespace geekdesk {
 struct RuntimeFrame {
     DisplayData display;
     WeatherView weather;
     Presentation policy{Screen::Clock,80,false,false};
+    uint8_t bootLevel=255; // intensity of the start-up mark
 };
 using LocalCalendar = bool (*)(uint64_t,DisplayData&);
 // Single owner of request IDs, cached observations and screen selection.
@@ -71,13 +74,21 @@ public:
         const bool night=nightAt(settings_,f.display.timeValid,uint16_t(f.display.hour*60+f.display.minute));
         const auto preferred=preferredFaceScreen(settings_,night,now_);
         const bool minuteOfSilence=settings_.minuteOfSilence&&f.display.timeValid&&f.display.hour==9&&f.display.minute==0;
+        if(splash_.active())homeViewSchedule_.holdWarning(now_);
         const Screen scheduled=homeViewSchedule_.update(f.display.alert,now_,minuteOfSilence,cardsOf(settings_));
         f.policy=presentation(f.display.alert,preferred,night,settings_.dayBrightness,settings_.nightBrightness,
                               scheduled==Screen::Warning,scheduled);
+        BootProgress progress;progress.wifi=online_;progress.time=t.valid;progress.alerts=f.display.alert.current;progress.weather=f.weather.known;
+        if(minuteOfSilence)splash_.skip();
+        if(splash_.update(now_,progress)){
+            const uint8_t brightness=night?settings_.nightBrightness:settings_.dayBrightness;
+            f.policy={Screen::Boot,brightness,night,false};
+            f.bootLevel=motion::bootLevel(uint32_t(now_),!settings_.reduceMotion);
+        }
         return f;
     }
 private:
     bool matches(const Request& r,Job j)const{auto a=scheduler_.active();return r.job==j&&a.job==j&&r.id&&r.id==a.id&&r.deadline==a.deadline;}
-    MonotonicClock mono_;ClockCore clock_;NetworkScheduler scheduler_;AlertService alerts_;WeatherCache weather_;Settings settings_;AlertPoll poll_{};HomeViewScreenSchedule homeViewSchedule_;uint64_t now_=0;bool online_=false;
+    MonotonicClock mono_;ClockCore clock_;NetworkScheduler scheduler_;AlertService alerts_;WeatherCache weather_;Settings settings_;AlertPoll poll_{};HomeViewScreenSchedule homeViewSchedule_;BootSplash splash_;uint64_t now_=0;bool online_=false;
 };
 }

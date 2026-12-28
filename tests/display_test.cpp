@@ -177,9 +177,18 @@ int main(int argc,char** argv){const char* dir=argc>1?argv[1]:nullptr;HostSurfac
          check(m.pixels!=home,"active alert bar pulses on Home");mr.motion(md,false,0,false);check(m.pixels==home,"reduce motion restores the Home alert bar");
          mr.render(md,false,true);const auto full=m.pixels;mr.motion(md,false,500,true);check(m.pixels!=full,"full-screen alert bar pulses");mr.motion(md,false,0,false);check(m.pixels==full,"reduce motion restores the full-screen alert bar");
          md.alert={State::Clear,true,false,false};mr.render(md,false);
+         {// Flicker guard: the colon is repainted in a single pass (no blank frame) and only when a step changes.
+          HostSurface f;DisplayRenderer fr(f);fr.render(md,false);
+          struct Recorder:Surface{HostSurface* inner;unsigned fills=0;void fill(int x,int y,int w,int h,Pixel c)override{++fills;inner->fill(x,y,w,h,c);}void span(int x,int y,const Pixel* p,unsigned n)override{inner->span(x,y,p,n);}};
+          Recorder rec;rec.inner=&f;DisplayRenderer tracked(rec);tracked.render(md,false);rec.fills=0;tracked.motion(md,false,500,true);
+          check(rec.fills==0,"colon pulse paints with spans only, never clearing its area first");
+          unsigned changes=0;uint8_t last=motion::colonLevel(0,true);for(uint32_t t=0;t<2000;t+=100){const uint8_t v=motion::colonLevel(t,true);changes+=v!=last;last=v;}
+          check(changes<=20&&motion::quantised(247)==240&&motion::quantised(248)==255,"colon level changes in coarse steps");}
          check(motion::wave(0,2000)==0&&motion::wave(1000,2000)==255&&motion::wave(2000,2000)==0,"motion wave reaches 0 and 255 once per period");
          check(motion::colonLevel(0,true)==motion::colonFloor&&motion::colonLevel(1000,true)==255&&motion::colonLevel(123,false)==255,"colon never dims below its floor and is static when reduced");
          check(motion::barLevel(0,true)==motion::barFloor&&motion::barLevel(777,false)==255,"alert bar pulse is subtle and static when reduced");
+         check(motion::bootLevel(0,true)==0&&motion::bootLevel(motion::bootFadeMs/2,true)<motion::bootFloor&&motion::bootLevel(3000,false)==255,"boot mark fades in from black and is static when reduced");
+         {bool within=true;for(uint32_t t=motion::bootFadeMs;t<20000;t+=37)within=within&&motion::bootLevel(t,true)>=motion::bootFloor;check(within,"boot mark never dims below its floor while breathing");}
          check(motion::fadeInBrightness(0,80,true)==0&&motion::fadeInBrightness(100,80,true)==40&&motion::fadeInBrightness(200,80,true)==80&&motion::fadeInBrightness(0,80,false)==80,"screen fade-in ramps to the target and is skipped when reduced");}
         {auto lum=[](Pixel c){auto f=[](double v){return v<=0.03928?v/12.92:std::pow((v+0.055)/1.055,2.4);};return 0.2126*f(((c>>11)&31)/31.0)+0.7152*f(((c>>5)&63)/63.0)+0.0722*f((c&31)/31.0);};check((lum(display::criticalOnNavy)+0.05)/(lum(display::collegeNavy)+0.05)>=4.5,"red Home status text reaches 4.5:1 on brand navy");}
         check(labelFits,"every compact alert label fits Weather, Logo and Silence");

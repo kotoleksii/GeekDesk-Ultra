@@ -1,5 +1,7 @@
 # QA та приймання
 
+**Stage 8C.53 — HOST PASS / PUBLIC TARGET BUILD PASS / BOARD NOT ACCEPTED.** Native та UBSan пройшли з json-c й ArduinoJson. Обидва давні падіння перевірено на чистому main, виправлено застарілі перевірки порядку запуску та повторно пройдено 5/5 і 8/8. Статичний розрахунок шляху збереження — 1 552 Б із лімітом 3 496 Б після резерву. Публічна збірка gate=0, LittleFS readback 11/11. Вимірювання на платі, приватний LittleFS і добовий запуск відкриті. [Звіт](../stages/STAGE-8C.53-REPORT.md) і [план перевірки](BOARD-ACCEPTANCE-8C.53.md).
+
 **Stage 8C.37 — HOST PASS / TARGET BUILD PASS / НЕ ВСТАНОВЛЕНО.** Native **594 PASS**, UBSan PASS, LocalAdmin/host runner **13/13**. Firmware gate=0 **642 176 Б**, IRAM **28 903/32 768 Б**, static DRAM **53 432 Б**. Runtime не перевірено. [Звіт](../stages/STAGE-8C.37-REPORT.md).
 
 **Stage 8C.36 — HOST PASS / TARGET BUILD PASS / DEVICE: ОДИН SOFT WDT.** Native **594 PASS**, UBSan PASS, LocalAdmin/host runner **13/13**, BearSSL patch ідемпотентний. Firmware gate=0 **642 352 Б**, IRAM **28 903/32 768 Б**, static DRAM **53 448 Б**. На платі 11,5 хв: Alerts 42/42, погода 2/2, `drawGapMaxMs` 1961 мс, `stackFreeMin` 48 Б. [Звіт](../stages/STAGE-8C.36-REPORT.md).
