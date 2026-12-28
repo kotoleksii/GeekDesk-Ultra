@@ -62,6 +62,8 @@ public:
         if(minuteOfSilence)return Screen::Silence;
         return now<activeUntil_?activeScreen_:Screen::Clock;
     }
+    // The boot splash covers the screen: a full-screen warning keeps its whole slot until somebody can see it.
+    void holdWarning(uint64_t now){if(activeScreen_==Screen::Warning)activeUntil_=now+homeViewAlertChangeMs;}
 private:
     static uint8_t rotationCards(const View& alert,const CardSet& cards,Screen (&out)[3]){
         uint8_t n=0;

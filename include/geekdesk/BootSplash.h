@@ -21,6 +21,8 @@ public:
         if(now-completeAt_>=holdMs&&now>=minimumMs)return finish();
         return true;
     }
+    // Still true on the frame that ends the splash, until update() is called.
+    bool active()const{return !finished_;}
     // The minute of silence outranks the splash.
     void skip(){finished_=true;}
 private:

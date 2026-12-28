@@ -139,6 +139,27 @@ int main(){
      Runtime late;late.tick(0,false);late.frame(calendar);late.tick(25000,false);check(late.frame(calendar).policy.screen!=Screen::Boot,"the splash gives way after 25 s without answers");
      Runtime warned;warned.tick(0,false);Settings territory;territory.territory=12;
      check(warned.configure(territory)&&warned.restoreWarning(12)&&warned.frame(calendar).policy.screen==Screen::Boot,"a standing warning does not skip the splash at power-on");
-     warned.tick(25000,false);check(warned.frame(calendar).display.alert.warning&&warned.frame(calendar).policy.screen!=Screen::Boot,"after the splash a standing warning shows on Home");}
+     warned.tick(25000,false);check(warned.frame(calendar).display.alert.warning&&warned.frame(calendar).policy.screen!=Screen::Boot,"after the splash a standing warning shows on Home");
+     // A new alert that arrives under the splash gets its full ten seconds right after it, even when weather never answers.
+     // `gap` is a frame blocked by a network request; the splash itself is never interrupted.
+     auto alertUnderSplash=[&](bool restored,uint32_t gapFrom,uint32_t gapTo,uint32_t& firstFull,uint32_t& lastFull,bool& splashKept){
+         Runtime boot;boot.tick(0,true);boot.configure(territory);if(restored)boot.restoreWarning(12);boot.synchronize(1795854060);boot.frame(calendar);
+         const auto active=alertBody(true);AlertHttpResult fine{true,true,true,200,true,0};firstFull=lastFull=0;splashKept=true;
+         for(uint32_t t=8000;t<=60000;t+=100){
+             if(t>gapFrom&&t<gapTo)continue;
+             boot.tick(t,true);const auto job=boot.start(true,true);
+             if(job.job==Job::Alert)boot.completeAlert(job,fine,active.data(),active.size());
+             else if(job.job==Job::Weather)boot.completeWeather(job,false,WeatherSample());
+             const Screen shown=boot.frame(calendar).policy.screen;
+             if(t<25000&&shown!=Screen::Boot)splashKept=false;
+             if(shown==Screen::Warning){if(!firstFull)firstFull=t;lastFull=t;}
+         }};
+     uint32_t firstFull=0,lastFull=0;bool splashKept=false;
+     alertUnderSplash(false,0,0,firstFull,lastFull,splashKept);
+     check(splashKept&&firstFull==25000&&lastFull==34900,"a new alert under the splash opens full screen for ten seconds right after it");
+     alertUnderSplash(false,14000,25300,firstFull,lastFull,splashKept);
+     check(splashKept&&firstFull==25300&&lastFull==35200,"a blocked request across the end of the splash does not lose the full-screen alert");
+     alertUnderSplash(true,0,0,firstFull,lastFull,splashKept);
+     check(splashKept&&firstFull==0,"a restored warning confirmed under the splash still continues on Home");}
     std::cout<<checks<<" runtime checks passed\n";
 }

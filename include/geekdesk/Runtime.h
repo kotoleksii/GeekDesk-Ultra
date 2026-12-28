@@ -74,6 +74,7 @@ public:
         const bool night=nightAt(settings_,f.display.timeValid,uint16_t(f.display.hour*60+f.display.minute));
         const auto preferred=preferredFaceScreen(settings_,night,now_);
         const bool minuteOfSilence=settings_.minuteOfSilence&&f.display.timeValid&&f.display.hour==9&&f.display.minute==0;
+        if(splash_.active())homeViewSchedule_.holdWarning(now_);
         const Screen scheduled=homeViewSchedule_.update(f.display.alert,now_,minuteOfSilence,cardsOf(settings_));
         f.policy=presentation(f.display.alert,preferred,night,settings_.dayBrightness,settings_.nightBrightness,
                               scheduled==Screen::Warning,scheduled);
